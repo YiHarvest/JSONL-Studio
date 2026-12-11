@@ -11,7 +11,7 @@ pub const MAX_RECORD: usize = 2 * 1024 * 1024;
 pub const MAX_PAGE: usize = 8 * 1024 * 1024;
 const MAX_IMPORT: usize = 8 * 1024 * 1024;
 
-#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Format {
     Json,
@@ -91,7 +91,7 @@ impl Stamp {
 
 pub struct Session {
     source: Source,
-    // One start offset per JSONL physical line, or one for the entire JSON root.
+    // One start offset per physical line, or [0, size] for a single JSON root.
     offsets: Vec<u64>,
     pub info: Info,
 }
@@ -207,7 +207,7 @@ impl Session {
         if bytes.len() > MAX_IMPORT {
             return Err("Recovery input exceeds 8 MiB".into());
         }
-        let (offsets, newline, bom) = index(std::io::Cursor::new(&bytes), Format::Jsonl)?;
+        let (offsets, newline, bom) = index(std::io::Cursor::new(&bytes))?;
         let info = Info {
             name: "Untitled.jsonl".into(),
             format: Format::Jsonl,
@@ -226,18 +226,32 @@ impl Session {
         })
     }
     pub fn open(path: PathBuf) -> Result<Self, String> {
+        Self::open_as(path, None)
+    }
+    /// A forced layout keeps a save from reinterpreting its own temporary file.
+    pub(crate) fn open_as(path: PathBuf, forced: Option<Format>) -> Result<Self, String> {
         let path = path.canonicalize().map_err(|e| e.to_string())?;
-        let format = Format::from_path(&path).ok_or("Choose a .json, .jsonl or .ndjson file")?;
-        let file = File::open(&path).map_err(|e| e.to_string())?;
+        let declared = Format::from_path(&path).ok_or("Choose a .json, .jsonl or .ndjson file")?;
+        let mut file = File::open(&path).map_err(|e| e.to_string())?;
         let meta = file.metadata().map_err(|e| e.to_string())?;
         if !meta.is_file() {
             return Err("Not a regular file".into());
         }
         let stamp = Stamp::from(&meta);
-        let (offsets, newline, bom) = index(BufReader::with_capacity(1024 * 1024, file), format)?;
+        let (offsets, newline, bom) = index(BufReader::with_capacity(1024 * 1024, &mut file))?;
+        let format = forced.unwrap_or(match declared {
+            Format::Jsonl => Format::Jsonl,
+            Format::Json => detect(&mut file, &offsets, bom)?,
+        });
         if Stamp::from(&std::fs::metadata(&path).map_err(|e| e.to_string())?) != stamp {
             return Err("File changed while indexing; open it again".into());
         }
+        // One JSON root is a single record; an empty one is still an invalid root.
+        let offsets = if format == Format::Json {
+            vec![0, meta.len()]
+        } else {
+            offsets
+        };
         let info = Info {
             format,
             name: path
@@ -284,7 +298,7 @@ impl Session {
             }
             Err(_) => text.into_bytes(),
         };
-        let (offsets, newline, bom) = index(std::io::Cursor::new(&bytes), Format::Jsonl)?;
+        let (offsets, newline, bom) = index(std::io::Cursor::new(&bytes))?;
         let info = Info {
             name: "Untitled.jsonl".into(),
             format: Format::Jsonl,
@@ -502,7 +516,64 @@ fn tally(counts: &mut (usize, usize), valid: bool) {
     }
 }
 
-fn index(mut reader: impl BufRead, format: Format) -> Result<(Vec<u64>, String, bool), String> {
+/// A `.json` file normally holds one root. JSON Lines stored under that
+/// extension is read per physical line instead of as one invalid root.
+fn detect(file: &mut File, offsets: &[u64], bom: bool) -> Result<Format, String> {
+    let mut reader = start(file)?;
+    if bom {
+        drain(&mut reader, 3)?;
+    }
+    if validate_json(&mut reader)? {
+        return Ok(Format::Json);
+    }
+    let mut reader = start(file)?;
+    if bom {
+        drain(&mut reader, 3)?;
+    }
+    let (mut valid, mut invalid) = (0, 0);
+    for line in 0..offsets.len() - 1 {
+        let skip = if bom && line == 0 { 3 } else { 0 };
+        let len = offsets[line + 1] - offsets[line] - skip;
+        let blank = matches!(
+            reader.fill_buf().map_err(|e| e.to_string())?.first(),
+            None | Some(b'\n' | b'\r')
+        );
+        let mut bounded = (&mut reader).take(len);
+        let complete = if blank {
+            false
+        } else {
+            validate_json(&mut bounded)?
+        };
+        let left = bounded.limit();
+        drain(&mut reader, left)?;
+        if blank {
+            continue;
+        }
+        if complete {
+            valid += 1;
+        } else {
+            invalid += 1;
+        }
+    }
+    Ok(if valid > invalid {
+        Format::Jsonl
+    } else {
+        Format::Json
+    })
+}
+
+fn start(file: &mut File) -> Result<BufReader<&mut File>, String> {
+    file.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
+    Ok(BufReader::with_capacity(64 * 1024, file))
+}
+
+fn drain(reader: impl Read, count: u64) -> Result<(), String> {
+    std::io::copy(&mut reader.take(count), &mut std::io::sink())
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+fn index(mut reader: impl BufRead) -> Result<(Vec<u64>, String, bool), String> {
     let mut offsets = vec![0];
     let mut position = 0u64;
     let (mut lf, mut crlf) = (false, false);
@@ -522,17 +593,15 @@ fn index(mut reader: impl BufRead, format: Format) -> Result<(Vec<u64>, String, 
             } else {
                 lf = true;
             }
-            if format == Format::Jsonl {
-                offsets.push(position + at as u64 + 1);
-            }
+            offsets.push(position + at as u64 + 1);
         }
         previous = *buf.last().unwrap();
         let len = buf.len();
         position += len as u64;
         reader.consume(len);
     }
-    // Empty JSON is one invalid root; empty JSONL has no physical lines.
-    if format == Format::Json || *offsets.last().unwrap() != position {
+    // A final newline does not create an extra line; an empty file has no physical lines.
+    if *offsets.last().unwrap() != position {
         offsets.push(position);
     }
     let newline = match (lf, crlf) {
@@ -607,6 +676,27 @@ mod tests {
         assert!(page.records[2].column.is_some());
         assert!(page.records[3].json.is_some());
         assert_eq!(s.validate().unwrap(), (2, 2));
+    }
+    #[test]
+    fn json_lines_content_in_json_files_is_read_per_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("lines.json");
+        let open = |bytes: &[u8]| {
+            std::fs::write(&path, bytes).unwrap();
+            Session::open(path.clone()).unwrap()
+        };
+        // One value per line keeps its blank line and its bad line.
+        let session = open(b"\xef\xbb\xbf{\"id\":1}\r\n\r\nbad\r\n{\"id\":2}\r\n");
+        assert_eq!(session.info.format, Format::Jsonl);
+        assert_eq!(session.info.total_lines, 4);
+        assert_eq!(session.validate().unwrap(), (2, 2));
+        // Multiline objects stay one root, whether valid or not.
+        let session = open(b"{\n  \"id\": 1,\n  \"items\": [\n    1,\n    2\n  ]\n}");
+        assert_eq!(session.info.format, Format::Json);
+        let session = open(b"{\n  \"id\": 1,\n  \"items\": [\n    1,\n    2,\n  ],\n}");
+        assert_eq!(session.info.format, Format::Json);
+        assert_eq!(session.info.total_lines, 1);
+        assert_eq!(open(b"").info.format, Format::Json);
     }
     #[test]
     fn empty_and_terminal_newline() {

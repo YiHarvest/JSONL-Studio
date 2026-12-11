@@ -147,6 +147,37 @@ export function pretty(node: JsonNode, depth = 0): string {
 export function pointer(parent: string, key: string): string {
   return `${parent}/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`;
 }
+// A `.json` file normally holds one root. JSON Lines stored under that
+// extension is read per physical line instead of as one invalid root.
+export function detectFormat(
+  extension: string,
+  source: string,
+): Info["format"] {
+  if (extension !== "json") return "jsonl";
+  try {
+    JSON.parse(source.replace(/^\uFEFF/, ""));
+    return "json";
+  } catch {
+    /* Count complete values per physical line below. */
+  }
+  let valid = 0;
+  let invalid = 0;
+  const lines = source.split("\n");
+  if (source.endsWith("\n")) lines.pop();
+  lines.forEach((line, index) => {
+    const text = (index === 0 ? line.replace(/^\uFEFF/, "") : line)
+      .replace(/\r$/, "")
+      .trim();
+    if (!text) return;
+    try {
+      JSON.parse(text);
+      valid++;
+    } catch {
+      invalid++;
+    }
+  });
+  return valid > invalid ? "jsonl" : "json";
+}
 export function sizeLabel(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   return bytes < 1024 ** 2

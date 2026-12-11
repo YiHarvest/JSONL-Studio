@@ -68,6 +68,24 @@ test("keeps NDJSON physical lines and rejects browser files larger than 8 MiB", 
   await expect(page.locator('[data-line="3"]')).toContainText("last");
 });
 
+test("opens JSON Lines stored as .json per physical line", async ({ page }) => {
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator(".drop-zone .primary").click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "records.json",
+    mimeType: "application/json",
+    buffer: Buffer.from('{"first":1}\r\n\r\nbad\r\n{"last":3}'),
+  });
+  await expect(page.locator(".record-card")).toHaveCount(4);
+  await expect(page.locator('[data-line="2"]')).toHaveClass(/invalid/);
+  await expect(page.locator('[data-line="3"]')).toHaveClass(/invalid/);
+  await expect(page.locator('[data-line="4"]')).toContainText("last");
+  await expect(page.getByRole("button", { name: "Add record" })).toHaveCount(1);
+  await expect(await openFileDetails(page)).toContainText("4 lines");
+});
+
 test("web layout fits a mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".drop-zone .primary")).toBeVisible();

@@ -9,7 +9,7 @@ import type {
   TreeNodeSummary,
   TreePage,
 } from "./model";
-import { parseTree } from "./model";
+import { detectFormat, parseTree } from "./model";
 
 export const desktop = isTauri();
 const MAX_RECORD_PREVIEW = 2 * 1024 * 1024;
@@ -65,11 +65,11 @@ export async function openBrowserFile(file: File): Promise<Info> {
     .match(/\.(json|jsonl|ndjson)$/i)?.[1]
     .toLowerCase();
   if (!extension) throw new Error("Choose a .json, .jsonl or .ndjson file");
-  const format = extension === "json" ? "json" : "jsonl";
   const source = new TextDecoder("utf-8", {
     fatal: true,
     ignoreBOM: true,
   }).decode(await file.arrayBuffer());
+  const format = detectFormat(extension, source);
   const crlf = source.includes("\r\n");
   const lf = /(^|[^\r])\n/.test(source);
   metadata = {
