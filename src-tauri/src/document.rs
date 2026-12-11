@@ -407,7 +407,20 @@ impl Document {
         let name = path.file_name().ok_or("Invalid destination")?;
         let target = parent.join(name);
         let format = Format::from_path(&target);
-        if format != Some(self.source.info.format) {
+        // JSON Lines read from a `.json` file may be saved back under a `.json` name.
+        let from_json = format == Some(Format::Json)
+            && self
+                .source
+                .info
+                .path
+                .as_ref()
+                .and_then(|p| Format::from_path(Path::new(p)))
+                == Some(Format::Json);
+        let allowed = match self.source.info.format {
+            Format::Json => format == Some(Format::Json),
+            Format::Jsonl => format == Some(Format::Jsonl) || from_json,
+        };
+        if !allowed {
             return Err(match self.source.info.format {
                 Format::Json => "Save with a .json extension".into(),
                 Format::Jsonl => "Save with a .jsonl or .ndjson extension".into(),
@@ -461,7 +474,7 @@ impl Document {
         temp.flush().map_err(|e| e.to_string())?;
         temp.as_file().sync_all().map_err(|e| e.to_string())?;
         // Build the new index before the commit point.
-        let checked = Session::open(temp.path().to_path_buf())?;
+        let checked = Session::open_as(temp.path().to_path_buf(), Some(self.source.info.format))?;
         if self.changed() {
             return Err("Source changed during save; original retained".into());
         }
@@ -713,7 +726,7 @@ mod tests {
     fn json_root_handles_empty_invalid_and_large_documents() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("root.json");
-        for bad in ["", "{}\n{}"] {
+        for bad in ["", "{\n  \"x\": 1,\n}"] {
             fs::write(&path, bad).unwrap();
             let doc = Document::new(Session::open(path.clone()).unwrap());
             assert!(doc.page(1, 10).unwrap().records[0].error.is_some());
@@ -730,6 +743,29 @@ mod tests {
         let tree = doc.tree_page(1, &[], 1, 1).unwrap();
         assert_eq!(tree.total_children, 2);
         assert_eq!(tree.children[0].node.text, "9007199254740993");
+    }
+    #[test]
+    fn json_lines_in_json_file_edits_and_saves_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("lines.json");
+        fs::write(&path, b"{\"id\":1}\nbad\n{\"id\":9007199254740993}").unwrap();
+        let mut doc = Document::new(Session::open(path.clone()).unwrap());
+        assert_eq!(doc.info().info.format, Format::Jsonl);
+        doc.edit(
+            Edit::Replace {
+                line: 2,
+                text: "{\"id\":2}".into(),
+            },
+            0,
+        )
+        .unwrap();
+        doc.edit(Edit::Delete { line: 3 }, 1).unwrap();
+        doc.save(path.clone(), false, 2).unwrap();
+        assert_eq!(doc.info().info.format, Format::Jsonl);
+        assert_eq!(doc.info().info.total_lines, 2);
+        assert_eq!(fs::read(&path).unwrap(), b"{\"id\":1}\n{\"id\":2}\n");
+        let (_dir, _path, mut doc) = disk(b"{}\n");
+        assert!(doc.save(dir.path().join("other.json"), false, 0).is_err());
     }
     #[test]
     fn edit_sequence_save_preserves_untouched_bytes_and_numbers() {

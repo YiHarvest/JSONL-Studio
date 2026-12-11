@@ -25,7 +25,7 @@ Visit **[yiharvest.github.io/JSONL-Studio](https://yiharvest.github.io/JSONL-Stu
 
 The web app accepts files and pasted content up to 8 MiB. Reloading or closing the page clears the session. Use the desktop app to open larger files or save changes to disk.
 
-Opening a `.json` file keeps its object, array, or scalar as one root value, even when it spans multiple lines. `.jsonl` and `.ndjson` still use one record per physical line. The desktop app saves edited JSON files as `.json`.
+Opening a `.json` file keeps its object, array, or scalar as one root value, even when it spans multiple lines. A `.json` file whose contents are one JSON value per line is shown per physical line instead. `.jsonl` and `.ndjson` always use one record per physical line. The desktop app saves edited JSON files as `.json`.
 
 ## Download and install
 

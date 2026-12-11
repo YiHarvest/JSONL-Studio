@@ -1,9 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { parseTree, pointer, pretty } from "./model";
+import { detectFormat, parseTree, pointer, pretty } from "./model";
 import { renderToStaticMarkup } from "react-dom/server";
 import { HighlightText } from "./components/HighlightText";
 import en from "./locales/en.json";
 import zh from "./locales/zh.json";
+
+describe("content-based format detection", () => {
+  it("keeps one root, including multiline and invalid pretty JSON", () => {
+    expect(detectFormat("json", '{"a":\n  1\n}')).toBe("json");
+    expect(detectFormat("json", '{\n  "a": 1,\n}')).toBe("json");
+    expect(detectFormat("json", "")).toBe("json");
+    expect(detectFormat("json", "[\n  1,\n  2\n")).toBe("json");
+  });
+  it("reads JSON Lines stored as .json per physical line", () => {
+    expect(detectFormat("json", '{"a":1}\r\n\r\nbad\r\n{"a":2}\r\n')).toBe(
+      "jsonl",
+    );
+    expect(detectFormat("json", "\uFEFF{}\n[]\n")).toBe("jsonl");
+  });
+  it("never changes the layout of .jsonl and .ndjson files", () => {
+    expect(detectFormat("jsonl", '{\n  "a": 1\n}')).toBe("jsonl");
+    expect(detectFormat("ndjson", "")).toBe("jsonl");
+  });
+});
 
 describe("lossless visible tree", () => {
   it("retains integer and exponent spellings through Pretty", () => {
