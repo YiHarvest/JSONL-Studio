@@ -45,6 +45,9 @@ struct Recovery {
     fingerprint: Option<String>,
     memory: Option<Vec<u8>>,
     pieces: Vec<Piece>,
+    // Checkpoints written before this field always held JSON Lines.
+    #[serde(default)]
+    format: Format,
 }
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -519,6 +522,7 @@ impl Document {
                 .transpose()?,
             memory: self.source.memory_snapshot(),
             pieces: self.pieces.clone(),
+            format: self.source.info.format,
         };
         if self.changed() {
             return Err("Cannot checkpoint a changed source".into());
@@ -548,7 +552,10 @@ impl Document {
             }
             Session::open(PathBuf::from(p))?
         } else {
-            Session::from_bytes(recovery.memory.ok_or("Missing recovery contents")?)?
+            Session::from_bytes_as(
+                recovery.memory.ok_or("Missing recovery contents")?,
+                recovery.format,
+            )?
         };
         let mut added = 0;
         for piece in &recovery.pieces {
@@ -872,6 +879,29 @@ mod tests {
         );
         fs::write(path, b"true\n").unwrap();
         assert!(Document::restore(&recovery).is_err());
+    }
+    #[test]
+    fn scratch_json_document_keeps_its_format_after_restore() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut doc = Document::new(Session::import("{\n  \"a\": 1\n}".into()).unwrap());
+        doc.edit(
+            Edit::Replace {
+                line: 1,
+                text: "{\"a\": 2}".into(),
+            },
+            0,
+        )
+        .unwrap();
+        let path = dir.path().join("recovery.json");
+        doc.checkpoint(&path).unwrap();
+        let restored = Document::restore(&path).unwrap();
+        assert_eq!(restored.info().info.format, Format::Json);
+        assert_eq!(restored.info().info.name, "Untitled.json");
+        assert!(restored.page(1, 10).unwrap().records[0]
+            .json
+            .as_ref()
+            .unwrap()
+            .contains("\"a\": 2"));
     }
     #[test]
     fn scratch_recovery_and_search_paths() {

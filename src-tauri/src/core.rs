@@ -11,10 +11,11 @@ pub const MAX_RECORD: usize = 2 * 1024 * 1024;
 pub const MAX_PAGE: usize = 8 * 1024 * 1024;
 const MAX_IMPORT: usize = 8 * 1024 * 1024;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Format {
     Json,
+    #[default]
     Jsonl,
 }
 impl Format {
@@ -204,13 +205,24 @@ impl Session {
         }
     }
     pub fn from_bytes(bytes: Vec<u8>) -> Result<Self, String> {
+        Self::from_bytes_as(bytes, Format::Jsonl)
+    }
+    pub(crate) fn from_bytes_as(bytes: Vec<u8>, format: Format) -> Result<Self, String> {
         if bytes.len() > MAX_IMPORT {
             return Err("Recovery input exceeds 8 MiB".into());
         }
-        let (offsets, newline, bom) = index(std::io::Cursor::new(&bytes))?;
+        let (mut offsets, newline, bom) = index(std::io::Cursor::new(&bytes))?;
+        if format == Format::Json {
+            offsets = vec![0, bytes.len() as u64];
+        }
         let info = Info {
-            name: "Untitled.jsonl".into(),
-            format: Format::Jsonl,
+            name: if format == Format::Json {
+                "Untitled.json"
+            } else {
+                "Untitled.jsonl"
+            }
+            .into(),
+            format,
             path: None,
             size: bytes.len() as u64,
             total_lines: offsets.len() - 1,
@@ -291,11 +303,13 @@ impl Session {
                 }
                 bytes
             }
-            Ok(value) => {
+            Ok(value) if !clean.contains(['\n', '\r']) => {
                 let mut b = serde_json::to_vec(&value).map_err(|e| e.to_string())?;
                 b.push(b'\n');
                 b
             }
+            // A root that spans lines is not a record; keep it verbatim.
+            Ok(_) => return Self::from_bytes_as(text.into_bytes(), Format::Json),
             Err(_) => text.into_bytes(),
         };
         let (offsets, newline, bom) = index(std::io::Cursor::new(&bytes))?;
@@ -708,6 +722,22 @@ mod tests {
             let (_f, s) = disk(bytes);
             assert_eq!(s.info.total_lines, expected);
         }
+    }
+    #[test]
+    fn multiline_root_is_imported_as_a_json_document() {
+        let text = "{\n  \"id\": 1.2300e+02,\n  \"n\": 9007199254740993\n}\n";
+        let s = Session::import(text.into()).unwrap();
+        assert_eq!(s.info.format, Format::Json);
+        assert_eq!(s.info.name, "Untitled.json");
+        assert_eq!(s.info.total_lines, 1);
+        let record = &s.page(1, 10).unwrap().records[0];
+        assert!(record.error.is_none());
+        assert!(record.source.contains("1.2300e+02"));
+        assert!(record.source.contains("9007199254740993"));
+        let one = Session::import("{\"id\":1}".into()).unwrap();
+        assert_eq!(one.info.format, Format::Jsonl);
+        let two = Session::import("{}\n{}\n".into()).unwrap();
+        assert_eq!((two.info.format, two.info.total_lines), (Format::Jsonl, 2));
     }
     #[test]
     fn array_conversion_preserves_large_numbers() {

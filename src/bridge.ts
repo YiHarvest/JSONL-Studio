@@ -89,21 +89,27 @@ export async function importText(text: string): Promise<Info> {
   if (new TextEncoder().encode(text).length > 8 * 1024 ** 2)
     throw new Error("Paste is limited to 8 MiB");
   let normalized = text;
+  let root = false;
   try {
     JSON.parse(text);
     const node = parseTree(text.trim());
-    normalized =
-      node.type === "array"
-        ? node.children!.map((item) => item.node.text).join("\n")
-        : node.text;
+    if (node.type === "array")
+      normalized = node.children!.map((item) => item.node.text).join("\n");
+    else {
+      // A root that spans lines is not a record; keep it verbatim.
+      root = /\n/.test(text.trim());
+      if (!root) normalized = node.text;
+    }
   } catch {
     /* Independent line parsing below. */
   }
   metadata = {
     ...scratchMetadata,
+    name: root ? "Untitled.json" : scratchMetadata.name,
+    format: root ? "json" : scratchMetadata.format,
     newline: text.includes("\r\n") ? "CRLF" : "LF",
   };
-  preview = physicalLines(normalized);
+  preview = root ? [text] : physicalLines(normalized);
   revision = 0;
   return previewInfo();
 }
