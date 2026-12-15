@@ -338,6 +338,31 @@ test("new file editor copies and imports arrays with lazy tree", async ({
   ).toBeVisible();
 });
 
+test("a drafted multiline JSON root opens as one editable JSON value", async ({
+  page,
+}) => {
+  await page
+    .locator(".titlebar")
+    .getByRole("button", { name: "New", exact: true })
+    .click();
+  const editor = page.getByRole("textbox", {
+    name: "Document JSONL",
+    exact: true,
+  });
+  await editor.fill('{\n  "id": 9007199254740993,\n  "n": 1.2300e+02\n}\n');
+  await page
+    .getByRole("button", { name: "Apply changes", exact: true })
+    .click();
+  const cards = page.locator(".record-card");
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText("9007199254740993");
+  await expect(cards.first()).toContainText("1.2300e+02");
+  const panel = await openFileDetails(page);
+  await expect(panel).toContainText("Untitled.json");
+  await expect(panel).toContainText("1 JSON value");
+  await expect(page.getByRole("button", { name: "Add record" })).toHaveCount(0);
+});
+
 test("record fold, recursive node fold and copy menu", async ({
   page,
   context,
