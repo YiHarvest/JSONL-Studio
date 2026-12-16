@@ -84,6 +84,12 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
 - Rust for that change was checked on Windows with the CI commands: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, and `cargo test --locked` (28 tests). `node --test scripts/release.test.mjs`, ESLint, Vitest (8 tests), the production build, and Playwright Chromium (12 scenarios on the dev server) passed. Prettier passed only with `--end-of-line auto`, because this checkout uses CRLF. The Pages subpath run was not repeated.
 - The desktop file picker, native activation code, and bundle associations accept `.json`. macOS Finder and Linux file-manager association behavior still require verification on the installed packages.
 
+## Source tokens and line endings
+
+- Desktop import writes array elements and a single-line value as they were typed, instead of parsing and serializing them again. Tokens such as `1e2`, `1.2300e+02`, and `-0.0` now survive an import, which matches the web app.
+- `.gitattributes` stores text files with LF and checks them out with LF on every platform. No file in the index needed conversion, because all text files were already stored with LF.
+- Checked on Windows with the CI commands: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, and `cargo test --locked` (29 tests) passed. `node --test scripts/release.test.mjs`, ESLint, `npm run format:check`, Vitest (8 tests), and the production build passed. Playwright Chromium passed 12 scenarios on the dev server. One run timed out in the first scenario while the dev server was starting, and a second run passed. The Pages subpath run was not repeated.
+
 ## Reproduce benchmarks
 
 ```fish
