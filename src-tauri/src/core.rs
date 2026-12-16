@@ -294,23 +294,30 @@ impl Session {
             return Err("Paste is limited to 8 MiB; open a file for larger data".into());
         }
         let clean = text.trim_start_matches('\u{feff}').trim();
-        let bytes = match serde_json::from_str::<serde_json::Value>(clean) {
-            Ok(serde_json::Value::Array(items)) => {
+        // Elements are written as written, not round-tripped, so number tokens survive.
+        let bytes = match serde_json::from_str::<Vec<Box<serde_json::value::RawValue>>>(clean) {
+            Ok(items) => {
                 let mut bytes = Vec::new();
                 for item in items {
-                    serde_json::to_writer(&mut bytes, &item).map_err(|e| e.to_string())?;
+                    bytes.extend_from_slice(item.get().as_bytes());
                     bytes.push(b'\n');
                 }
                 bytes
             }
-            Ok(value) if !clean.contains(['\n', '\r']) => {
-                let mut b = serde_json::to_vec(&value).map_err(|e| e.to_string())?;
-                b.push(b'\n');
-                b
+            Err(_) => {
+                match serde_json::from_str::<Box<serde_json::value::RawValue>>(clean) {
+                    // A root that spans lines is not a record; keep it verbatim.
+                    Ok(_) if clean.contains(['\n', '\r']) => {
+                        return Self::from_bytes_as(text.into_bytes(), Format::Json)
+                    }
+                    Ok(_) => {
+                        let mut bytes = clean.as_bytes().to_vec();
+                        bytes.push(b'\n');
+                        bytes
+                    }
+                    Err(_) => text.into_bytes(),
+                }
             }
-            // A root that spans lines is not a record; keep it verbatim.
-            Ok(_) => return Self::from_bytes_as(text.into_bytes(), Format::Json),
-            Err(_) => text.into_bytes(),
         };
         let (offsets, newline, bom) = index(std::io::Cursor::new(&bytes))?;
         let info = Info {
@@ -738,6 +745,26 @@ mod tests {
         assert_eq!(one.info.format, Format::Jsonl);
         let two = Session::import("{}\n{}\n".into()).unwrap();
         assert_eq!((two.info.format, two.info.total_lines), (Format::Jsonl, 2));
+    }
+    #[test]
+    fn import_keeps_number_tokens_as_written() {
+        let s = Session::import("[1e2, 1.2300e+02, -0.0, {\"n\":1.0}]".into()).unwrap();
+        assert_eq!(s.info.total_lines, 4);
+        let texts: Vec<String> = s
+            .page(1, 10)
+            .unwrap()
+            .records
+            .iter()
+            .map(|record| record.source.trim().to_string())
+            .collect();
+        assert_eq!(texts, ["1e2", "1.2300e+02", "-0.0", "{\"n\":1.0}"]);
+
+        let one = Session::import("  {\"n\":1e2}  ".into()).unwrap();
+        assert_eq!(one.info.format, Format::Jsonl);
+        assert_eq!(
+            one.page(1, 10).unwrap().records[0].source.trim(),
+            "{\"n\":1e2}"
+        );
     }
     #[test]
     fn array_conversion_preserves_large_numbers() {
