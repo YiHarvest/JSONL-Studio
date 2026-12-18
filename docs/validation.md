@@ -90,6 +90,11 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
 - `.gitattributes` stores text files with LF and checks them out with LF on every platform. No file in the index needed conversion, because all text files were already stored with LF.
 - Checked on Windows with the CI commands: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, and `cargo test --locked` (29 tests) passed. `node --test scripts/release.test.mjs`, ESLint, `npm run format:check`, Vitest (8 tests), and the production build passed. Playwright Chromium passed 12 scenarios on the dev server. One run timed out in the first scenario while the dev server was starting, and a second run passed. The Pages subpath run was not repeated.
 
+## Search highlight offsets
+
+- Highlights lowercase text without a host locale, like search does, and map folded indexes back to the original text when lowercasing expands `İ` (U+0130) into two code units. Before the fix, a match after `İ` was highlighted one character late, and Turkish-locale browsers could list a hit without highlighting it.
+- Checked on Windows with the CI commands: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, and `cargo test --locked` (29 tests) passed. `node --test scripts/release.test.mjs`, ESLint, `npm run format:check`, Vitest (10 tests), and the production build passed. Playwright Chromium passed 12 scenarios on the dev server on the first run. Rust was not changed. The Pages subpath run was not repeated.
+
 ## Reproduce benchmarks
 
 ```fish
