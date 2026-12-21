@@ -95,6 +95,12 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
 - Highlights lowercase text without a host locale, like search does, and map folded indexes back to the original text when lowercasing expands `İ` (U+0130) into two code units. Before the fix, a match after `İ` was highlighted one character late, and Turkish-locale browsers could list a hit without highlighting it.
 - Checked on Windows with the CI commands: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, and `cargo test --locked` (29 tests) passed. `node --test scripts/release.test.mjs`, ESLint, `npm run format:check`, Vitest (10 tests), and the production build passed. Playwright Chromium passed 12 scenarios on the dev server on the first run. Rust was not changed. The Pages subpath run was not repeated.
 
+## Browser document BOM
+
+- In the browser session, a UTF-8 BOM now stays on the first physical line when the first record is replaced, when a record is inserted before it and when it is deleted or duplicated. Before this change the BOM was lost on replacement, and an insert before it left the following record unreadable because the BOM moved to the second line. The desktop document already kept the BOM.
+- Vitest covers those four edits in `src/bridge.test.ts`. Three of the tests fail without the fix.
+- Checked on Windows with the CI commands: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` and `cargo test --locked` (29 tests) passed. `node --test scripts/release.test.mjs`, ESLint, `npm run format:check`, Vitest (14 tests) and the production build passed. Playwright Chromium passed 12 scenarios on the dev server on its second run; the first run timed out in `page.goto` of the first scenario while the dev server was starting. The Pages subpath run was not repeated.
+
 ## Reproduce benchmarks
 
 ```fish
