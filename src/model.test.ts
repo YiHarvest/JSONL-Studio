@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { detectFormat, parseTree, pointer, pretty } from "./model";
 import { renderToStaticMarkup } from "react-dom/server";
 import { HighlightText } from "./components/HighlightText";
@@ -57,5 +57,43 @@ describe("lossless visible tree", () => {
     expect(markup.match(/<mark/g)).toHaveLength(3);
     expect(markup).toContain("re<mark");
     expect(markup).toContain(">model</mark>");
+  });
+  it("keeps highlights aligned when case folding expands a character", () => {
+    for (const [text, query, marks] of [
+      ["\u0130stanbul model \u0130model", "model", ["model", "model"]],
+      // A match ends right before an expanded character.
+      ["\u0130a\u0130b", "a", ["a"]],
+      // A match starts after two expanded characters.
+      ["\u0130a\u0130b", "b", ["b"]],
+      // A query matching the expanded character highlights it as a whole.
+      ["\u0130stanbul", "\u0130", ["\u0130"]],
+      ["\u0130stanbul", "i\u0307", ["\u0130"]],
+    ] as const) {
+      const markup = renderToStaticMarkup(HighlightText({ text, query }));
+      expect(
+        [...markup.matchAll(/<mark[^>]*>([^<]*)<\/mark>/g)].map((m) => m[1]),
+      ).toEqual(marks);
+      expect(markup.replace(/<\/?mark[^>]*>/g, "")).toBe(text);
+    }
+  });
+  it("folds text without depending on the host locale", () => {
+    // Turkish lowercases "I" to a dotless "i"; search does not follow the locale.
+    const native = String.prototype.toLocaleLowerCase;
+    const fold = vi
+      .spyOn(String.prototype, "toLocaleLowerCase")
+      .mockImplementation(function (this: string) {
+        return native.call(this, "tr");
+      });
+    try {
+      const markup = renderToStaticMarkup(
+        HighlightText({ text: "Index INDEX model", query: "index" }),
+      );
+      expect(markup.match(/<mark[^>]*>[^<]*<\/mark>/g)).toEqual([
+        '<mark class="search-mark">Index</mark>',
+        '<mark class="search-mark">INDEX</mark>',
+      ]);
+    } finally {
+      fold.mockRestore();
+    }
   });
 });
