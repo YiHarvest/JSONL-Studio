@@ -156,21 +156,18 @@ export async function editRecord(edit: Edit, expected: number): Promise<Info> {
   )
     throw new Error("A JSON file must contain exactly one root value");
   const index = edit.line - 1;
+  // The BOM belongs to the start of the document, not to a record: strip it
+  // before the edit and put it back on whichever line is first afterwards.
+  const bom = metadata.encoding === "UTF-8 BOM" ? "\uFEFF" : "";
+  if (bom && preview.length) preview[0] = preview[0].replace(/^\uFEFF/, "");
   if ("text" in edit) {
     JSON.parse(edit.text);
-    const raw =
-      metadata.format === "json"
-        ? (metadata.encoding === "UTF-8 BOM" ? "\uFEFF" : "") + edit.text
-        : compactJson(edit.text);
+    const raw = metadata.format === "json" ? edit.text : compactJson(edit.text);
     if (edit.kind === "insert") preview.splice(index, 0, raw);
     else preview[index] = raw;
   } else if (edit.kind === "delete") preview.splice(index, 1);
-  else
-    preview.splice(
-      index + 1,
-      0,
-      index === 0 ? preview[index].replace(/^\uFEFF/, "") : preview[index],
-    );
+  else preview.splice(index + 1, 0, preview[index]);
+  if (bom && preview.length) preview[0] = bom + preview[0];
   revision++;
   return previewInfo();
 }
