@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import {
   EditorView,
   keymap,
@@ -26,8 +26,10 @@ export function RecordEditor({
   inline?: boolean;
 }) {
   const { t } = useTranslation();
+  const initialText = useRef(text).current;
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  const contentAttributes = useRef(new Compartment());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -35,14 +37,18 @@ export function RecordEditor({
     const editor = new EditorView({
       parent: host.current,
       state: EditorState.create({
-        doc: text,
+        doc: initialText,
         extensions: [
           lineNumbers(),
           highlightActiveLine(),
           history(),
           json(),
           keymap.of([...defaultKeymap, ...historyKeymap]),
-          EditorView.contentAttributes.of({ "aria-label": t("recordJson") }),
+          contentAttributes.current.of(
+            EditorView.contentAttributes.of({
+              "aria-label": t("recordJson"),
+            }),
+          ),
           EditorView.lineWrapping,
           EditorView.theme({
             "&": {
@@ -66,7 +72,17 @@ export function RecordEditor({
       editor.destroy();
       view.current = null;
     };
-  }, [inline, text, t]);
+    // The editor owns its document instance. Later translation changes only
+    // reconfigure the accessible label and must not reset the user's draft.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inline]);
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: contentAttributes.current.reconfigure(
+        EditorView.contentAttributes.of({ "aria-label": t("recordJson") }),
+      ),
+    });
+  }, [t]);
   const apply = async () => {
     setBusy(true);
     setError("");
