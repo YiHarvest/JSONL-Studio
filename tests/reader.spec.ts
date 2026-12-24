@@ -363,6 +363,35 @@ test("a drafted multiline JSON root opens as one editable JSON value", async ({
   await expect(page.getByRole("button", { name: "Add record" })).toHaveCount(0);
 });
 
+test("changing language preserves an unapplied record edit", async ({
+  page,
+}) => {
+  await page.getByText("Explore a sample").click();
+  await page
+    .getByRole("button", { name: "Edit record L1", exact: true })
+    .click();
+  const editor = page.getByRole("textbox", {
+    name: "Record JSON",
+    exact: true,
+  });
+  const draft = '{"preserved":"unsaved draft"}';
+  await editor.fill(draft);
+
+  await page.getByLabel("Language", { exact: true }).selectOption("zh");
+  const chineseApply = page.getByRole("button", {
+    name: "应用修改",
+    exact: true,
+  });
+  await expect(chineseApply).toBeVisible();
+  await expect(page.locator(".inline-record-editor .cm-content")).toContainText(
+    "unsaved draft",
+  );
+  await chineseApply.click();
+
+  await expect(page.locator(".inline-record-editor")).toHaveCount(0);
+  await expect(page.locator('[data-line="1"]')).toContainText("unsaved draft");
+});
+
 test("record fold, recursive node fold and copy menu", async ({
   page,
   context,
