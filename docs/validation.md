@@ -106,6 +106,12 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
 - Switching language while a record editor is open now reconfigures its accessible label without recreating CodeMirror, so an unapplied draft is preserved. A Playwright regression edits L1, switches English to Chinese, applies `{"preserved":"unsaved draft"}`, and verifies the resulting card.
 - Checked on Windows: `node --test scripts/release.test.mjs` (2 tests), ESLint, Prettier, Vitest (14 tests), the production build and Playwright Chromium (13 scenarios on the dev server) passed. `cargo fmt --check` passed. Local `cargo clippy --locked` was blocked by a Windows target lock while replacing `src-tauri/target/debug/build/cssparser-macros/.../cssparser_macros-*.dll` (`LNK1104` / access denied); no Rust source changed. PR #28 CI passed frontend, Rust on Ubuntu 24.04 and macOS 15, plus the Linux/macOS package preparation jobs, and merged as `bf3ab2a`. The Pages subpath suite was not repeated for this frontend-only change.
 
+## Rust structured-search hit limit
+
+- Object and array traversal now checks the 100-hit budget on every iteration, not only at recursive entry. A single record can no longer return more than 100 structured-search hits in one Rust page. Existing JSON Pointer escaping and cross-line scan boundaries are unchanged.
+- Regression tests cover 150 matching object keys and 150 matching array strings. The object test returned 150 before the fix and exactly `/needle_0` through `/needle_99` afterwards; the array test returns `/items/0` through `/items/99`.
+- Checked on Windows: `cargo fmt --check`, all-target/default-feature clippy with `-D warnings`, and all 31 Rust tests passed in an isolated `CARGO_TARGET_DIR` at `src-tauri/target/search-check` because the ordinary target still had the `cssparser-macros` DLL lock. `node --test scripts/release.test.mjs` (2 tests), ESLint, Prettier, Vitest (14 tests), the production build and Playwright Chromium (13 scenarios) also passed. PR #30 CI passed frontend, Rust on Ubuntu 24.04 and macOS 15, and Linux/macOS package preparation, and merged as `a14ab8e`. The frontend runner spent 20m43s, mostly installing Playwright browser dependencies; no check failed or was cancelled. The Pages subpath suite was not repeated.
+
 ## Reproduce benchmarks
 
 ```fish
