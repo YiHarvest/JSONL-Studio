@@ -101,6 +101,11 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
 - Vitest covers those four edits in `src/bridge.test.ts`. Three of the tests fail without the fix.
 - Checked on Windows with the CI commands: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` and `cargo test --locked` (29 tests) passed. `node --test scripts/release.test.mjs`, ESLint, `npm run format:check`, Vitest (14 tests) and the production build passed. Playwright Chromium passed 12 scenarios on the dev server on its second run; the first run timed out in `page.goto` of the first scenario while the dev server was starting. The Pages subpath run was not repeated.
 
+## Record editor language state
+
+- Switching language while a record editor is open now reconfigures its accessible label without recreating CodeMirror, so an unapplied draft is preserved. A Playwright regression edits L1, switches English to Chinese, applies `{"preserved":"unsaved draft"}`, and verifies the resulting card.
+- Checked on Windows: `node --test scripts/release.test.mjs` (2 tests), ESLint, Prettier, Vitest (14 tests), the production build and Playwright Chromium (13 scenarios on the dev server) passed. `cargo fmt --check` passed. Local `cargo clippy --locked` was blocked by a Windows target lock while replacing `src-tauri/target/debug/build/cssparser-macros/.../cssparser_macros-*.dll` (`LNK1104` / access denied); no Rust source changed. PR #28 CI passed frontend, Rust on Ubuntu 24.04 and macOS 15, plus the Linux/macOS package preparation jobs, and merged as `bf3ab2a`. The Pages subpath suite was not repeated for this frontend-only change.
+
 ## Reproduce benchmarks
 
 ```fish
