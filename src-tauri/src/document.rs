@@ -642,6 +642,9 @@ fn search_value(
     match value {
         serde_json::Value::Object(map) => {
             for (key, value) in map {
+                if hits.len() >= 100 {
+                    return;
+                }
                 let path = format!("{pointer}/{}", key.replace('~', "~0").replace('/', "~1"));
                 if mode == "key" && key.to_lowercase().contains(needle) {
                     hits.push(SearchHit {
@@ -655,6 +658,9 @@ fn search_value(
         }
         serde_json::Value::Array(items) => {
             for (index, value) in items.iter().enumerate() {
+                if hits.len() >= 100 {
+                    return;
+                }
                 search_value(
                     value,
                     &format!("{pointer}/{index}"),
@@ -920,6 +926,36 @@ mod tests {
             "/a~1b"
         );
     }
+    #[test]
+    fn search_caps_matches_within_a_single_object() {
+        let fields = (0..150)
+            .map(|index| format!(r#""needle_{index}":{index}"#))
+            .collect::<Vec<_>>()
+            .join(",");
+        let doc = Document::new(Session::import(format!("{{{fields}}}")).unwrap());
+
+        let page = doc.search("needle", "key", 1).unwrap();
+
+        assert_eq!(page.hits.len(), 100);
+        assert_eq!(page.hits.first().unwrap().pointer, "/needle_0");
+        assert_eq!(page.hits.last().unwrap().pointer, "/needle_99");
+    }
+
+    #[test]
+    fn search_caps_matches_within_a_single_array() {
+        let items = (0..150)
+            .map(|index| format!(r#""needle_{index}""#))
+            .collect::<Vec<_>>()
+            .join(",");
+        let doc = Document::new(Session::import(format!(r#"{{"items":[{items}]}}"#)).unwrap());
+
+        let page = doc.search("needle", "value", 1).unwrap();
+
+        assert_eq!(page.hits.len(), 100);
+        assert_eq!(page.hits.first().unwrap().pointer, "/items/0");
+        assert_eq!(page.hits.last().unwrap().pointer, "/items/99");
+    }
+
     #[test]
     fn save_as_preserves_source_permissions_and_invalid_bytes() {
         let (dir, path, mut doc) = disk(b"{}\r\n\xff\r\n");
