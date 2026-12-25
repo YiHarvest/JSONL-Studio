@@ -102,10 +102,25 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [activeHit, setActiveHit] = useState(-1);
   const [editor, setEditor] = useState<{
+    id: number;
     line: number;
     text: string;
     insert: boolean;
   } | null>(null);
+  const editorId = useRef(0);
+  const editorDrafts = useRef(new Map<number, string>());
+  const closeEditor = useCallback(() => {
+    setEditor(null);
+  }, []);
+  useEffect(() => {
+    if (!editor) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [editor]);
   const [searchMode, setSearchMode] = useState("raw");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [searching, setSearching] = useState(false);
@@ -216,6 +231,8 @@ export default function App() {
       setSearchOpen(false);
       setDocumentDraftOpen(false);
       setDocumentDraft("");
+      editorDrafts.current.clear();
+      setEditor(null);
       states.current.clear();
       history.current = [];
       setDepth(2);
@@ -918,13 +935,16 @@ export default function App() {
                     disabled={
                       busy || changed || Boolean(editor) || documentDraftOpen
                     }
-                    onClick={() =>
+                    onClick={() => {
+                      const id = ++editorId.current;
+                      editorDrafts.current.set(id, "{}");
                       setEditor({
+                        id,
                         line: info.totalLines + 1,
                         text: "{}",
                         insert: true,
-                      })
-                    }
+                      });
+                    }}
                   >
                     <Plus size={15} />
                     {t("add")}
@@ -1157,16 +1177,20 @@ export default function App() {
                 >
                   <RecordEditor
                     inline
-                    text={editor.text}
+                    text={editorDrafts.current.get(editor.id) ?? editor.text}
                     title={`${t("add")} · L${editor.line}`}
-                    onClose={() => setEditor(null)}
-                    onApply={(text) =>
-                      applyEdit({
+                    onDraftChange={(text) =>
+                      editorDrafts.current.set(editor.id, text)
+                    }
+                    onClose={closeEditor}
+                    onApply={async (text) => {
+                      await applyEdit({
                         kind: "insert",
                         line: editor.line,
                         text,
-                      })
-                    }
+                      });
+                      editorDrafts.current.delete(editor.id);
+                    }}
                   />
                 </Suspense>
               </div>
@@ -1321,16 +1345,23 @@ export default function App() {
                               >
                                 <RecordEditor
                                   inline
-                                  text={editor.text}
+                                  text={
+                                    editorDrafts.current.get(editor.id) ??
+                                    editor.text
+                                  }
                                   title={`${t("edit")} · L${editor.line}`}
-                                  onClose={() => setEditor(null)}
-                                  onApply={(text) =>
-                                    applyEdit({
+                                  onDraftChange={(text) =>
+                                    editorDrafts.current.set(editor.id, text)
+                                  }
+                                  onClose={closeEditor}
+                                  onApply={async (text) => {
+                                    await applyEdit({
                                       kind: "replace",
                                       line: editor.line,
                                       text,
-                                    })
-                                  }
+                                    });
+                                    editorDrafts.current.delete(editor.id);
+                                  }}
                                 />
                               </Suspense>
                             ) : undefined
@@ -1365,7 +1396,10 @@ export default function App() {
                             } catch {
                               /* repair malformed record */
                             }
+                            const id = ++editorId.current;
+                            editorDrafts.current.set(id, text);
                             setEditor({
+                              id,
                               line: record.line,
                               text,
                               insert: false,

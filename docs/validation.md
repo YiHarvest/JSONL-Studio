@@ -117,6 +117,12 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
 - Rust search now counts each record actually processed, stops at the exact record that fills the hit or scan budget, and returns the following physical line. `hasMore` accounts for unread records in the current byte-bounded page, so reaching 100 hits no longer skips the rest of that page. Large-record pages no longer increment the scan budget by 100 when they contain fewer records.
 - Regression tests cover resuming at L2 after 100 key hits in L1 and scanning 81 approximately 2 MiB raw records to EOF. All 33 Rust tests passed on Windows with default desktop features, plus all-target clippy `-D warnings` and fmt in the isolated `src-tauri/target/search-check` target. Release script tests (2), ESLint, Prettier, Vitest (14), production build and Playwright (13) passed. The first full Playwright run had two `page.goto` startup timeouts while the other 11 scenarios passed; the two affected scenarios passed separately and the complete suite passed on rerun in 41.3s.
 
+## Record editor drafts across navigation
+
+- Record-editor text is now persisted by editing-session ID in an App ref and synchronized by CodeMirror update/destroy callbacks. Tree-depth rebuilds, virtualization unmount/remount and page navigation no longer reset a draft. Closing discards the session; successful application removes its saved text. A browser before-unload warning is shown while a record editor is open.
+- The Playwright regression uses 120 JSONL records and verifies one unique draft survives Depth 3, scrolling out of and back into the virtual list, and Next/Previous page before applying it to L1. Disabling draft synchronization made the test fail at the depth-switch assertion with the original JSON restored, confirming the regression covers the defect.
+- Checked on Windows: release script tests (2), ESLint, Prettier, Vitest (14), strict TypeScript/production build and Playwright Chromium (14 scenarios) passed. Rust source and IPC were unchanged; the Rust 33-test/clippy result from the current `dev` baseline applies. The Pages subpath suite was not repeated.
+
 ## Reproduce benchmarks
 
 ```fish
