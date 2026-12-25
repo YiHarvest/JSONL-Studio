@@ -392,6 +392,63 @@ test("changing language preserves an unapplied record edit", async ({
   await expect(page.locator('[data-line="1"]')).toContainText("unsaved draft");
 });
 
+test("record draft survives tree rebuilds, virtualization and page navigation", async ({
+  page,
+}) => {
+  const source = Array.from(
+    { length: 120 },
+    (_, index) => `{"line":${index + 1},"value":"record"}`,
+  ).join("\n");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "records.jsonl",
+    mimeType: "application/x-ndjson",
+    buffer: Buffer.from(source),
+  });
+  await page
+    .getByRole("button", { name: "Edit record L1", exact: true })
+    .click();
+  const editor = page.getByRole("textbox", {
+    name: "Record JSON",
+    exact: true,
+  });
+  await editor.fill('{"preserved":"navigation draft"}');
+
+  await page.getByRole("button", { name: "Depth 3", exact: true }).click();
+  await expect(page.locator(".inline-record-editor .cm-content")).toContainText(
+    "navigation draft",
+  );
+
+  await page.locator(".reader").evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(page.locator('[data-line="1"]')).toHaveCount(0);
+  await page.locator(".reader").evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await expect(page.locator('[data-line="1"]')).toHaveCount(1);
+  await expect(page.locator(".inline-record-editor .cm-content")).toContainText(
+    "navigation draft",
+  );
+
+  await page.getByRole("button", { name: "Next page", exact: true }).click();
+  await expect(page.locator(".inline-record-editor")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Previous page", exact: true })
+    .click();
+  await expect(page.locator('[data-line="1"]')).toHaveCount(1);
+  await expect(page.locator(".inline-record-editor .cm-content")).toContainText(
+    "navigation draft",
+  );
+  await page
+    .getByRole("button", { name: "Apply changes", exact: true })
+    .click();
+
+  await expect(page.locator(".inline-record-editor")).toHaveCount(0);
+  await expect(page.locator('[data-line="1"]')).toContainText(
+    "navigation draft",
+  );
+});
+
 test("record fold, recursive node fold and copy menu", async ({
   page,
   context,

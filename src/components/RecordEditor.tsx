@@ -17,12 +17,14 @@ export function RecordEditor({
   title,
   onApply,
   onClose,
+  onDraftChange,
   inline = false,
 }: {
   text: string;
   title: string;
   onApply: (text: string) => Promise<void>;
   onClose: () => void;
+  onDraftChange?: (text: string) => void;
   inline?: boolean;
 }) {
   const { t } = useTranslation();
@@ -44,6 +46,9 @@ export function RecordEditor({
           history(),
           json(),
           keymap.of([...defaultKeymap, ...historyKeymap]),
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) onDraftChange?.(update.state.doc.toString());
+          }),
           contentAttributes.current.of(
             EditorView.contentAttributes.of({
               "aria-label": t("recordJson"),
@@ -76,6 +81,14 @@ export function RecordEditor({
     // reconfigure the accessible label and must not reset the user's draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inline]);
+  const draftCallback = useRef(onDraftChange);
+  draftCallback.current = onDraftChange;
+  useEffect(() => {
+    return () => {
+      const editor = view.current;
+      if (editor) draftCallback.current?.(editor.state.doc.toString());
+    };
+  }, []);
   useEffect(() => {
     view.current?.dispatch({
       effects: contentAttributes.current.reconfigure(
