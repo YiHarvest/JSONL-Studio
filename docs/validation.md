@@ -123,6 +123,11 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
 - The Playwright regression uses 120 JSONL records and verifies one unique draft survives Depth 3, scrolling out of and back into the virtual list, and Next/Previous page before applying it to L1. Disabling draft synchronization made the test fail at the depth-switch assertion with the original JSON restored, confirming the regression covers the defect.
 - Checked on Windows: release script tests (2), ESLint, Prettier, Vitest (14), strict TypeScript/production build and Playwright Chromium (14 scenarios) passed. Rust source and IPC were unchanged; the Rust 33-test/clippy result from the current `dev` baseline applies. The Pages subpath suite was not repeated.
 
+## npm audit dependency updates
+
+- PR #34 updated `i18next` to 26.3.4 (compatible with react-i18next 15), Vite to 7.3.8, and non-breaking development-tool transitive versions. `npm audit` and `npm audit --omit=dev` both report zero vulnerabilities; no major React, ESLint or i18next 27 migration was included.
+- After rebasing onto the editor-draft change, Windows validation passed `npm ci`, release script tests (2), ESLint, Prettier, Vitest (14), production build and Playwright Chromium (14 scenarios). PR #34 CI passed frontend, Rust on Ubuntu 24.04 and macOS 15, and Linux/macOS package preparation, and merged as `76db962`. The Pages subpath suite was not repeated.
+
 ## Reproduce benchmarks
 
 ```fish
