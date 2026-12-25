@@ -112,6 +112,11 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
 - Regression tests cover 150 matching object keys and 150 matching array strings. The object test returned 150 before the fix and exactly `/needle_0` through `/needle_99` afterwards; the array test returns `/items/0` through `/items/99`.
 - Checked on Windows: `cargo fmt --check`, all-target/default-feature clippy with `-D warnings`, and all 31 Rust tests passed in an isolated `CARGO_TARGET_DIR` at `src-tauri/target/search-check` because the ordinary target still had the `cssparser-macros` DLL lock. `node --test scripts/release.test.mjs` (2 tests), ESLint, Prettier, Vitest (14 tests), the production build and Playwright Chromium (13 scenarios) also passed. PR #30 CI passed frontend, Rust on Ubuntu 24.04 and macOS 15, and Linux/macOS package preparation, and merged as `a14ab8e`. The frontend runner spent 20m43s, mostly installing Playwright browser dependencies; no check failed or was cancelled. The Pages subpath suite was not repeated.
 
+## Resumable structured-search cursors
+
+- Rust search now counts each record actually processed, stops at the exact record that fills the hit or scan budget, and returns the following physical line. `hasMore` accounts for unread records in the current byte-bounded page, so reaching 100 hits no longer skips the rest of that page. Large-record pages no longer increment the scan budget by 100 when they contain fewer records.
+- Regression tests cover resuming at L2 after 100 key hits in L1 and scanning 81 approximately 2 MiB raw records to EOF. All 33 Rust tests passed on Windows with default desktop features, plus all-target clippy `-D warnings` and fmt in the isolated `src-tauri/target/search-check` target. Release script tests (2), ESLint, Prettier, Vitest (14), production build and Playwright (13) passed. The first full Playwright run had two `page.goto` startup timeouts while the other 11 scenarios passed; the two affected scenarios passed separately and the complete suite passed on rerun in 41.3s.
+
 ## Reproduce benchmarks
 
 ```fish

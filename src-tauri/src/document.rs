@@ -601,7 +601,10 @@ impl Document {
         let mut scanned = 0;
         loop {
             let page = self.page(line, 100)?;
-            for r in page.records {
+            let page_next = page.next_line;
+            let page_has_more = page.has_more;
+            let record_count = page.records.len();
+            for (index, r) in page.records.into_iter().enumerate() {
                 if mode == "raw" {
                     if r.raw.to_lowercase().contains(&needle) {
                         hits.push(SearchHit {
@@ -615,16 +618,25 @@ impl Document {
                         search_value(&value, "", &needle, mode, r.line, &mut hits);
                     }
                 }
+                scanned += 1;
+                if hits.len() >= 100 || scanned >= 2000 {
+                    return Ok(SearchPage {
+                        hits,
+                        next_line: r.line + 1,
+                        // The current page may still contain unread records even
+                        // when the page reader itself reached its byte budget.
+                        has_more: index + 1 < record_count || page_has_more,
+                    });
+                }
             }
-            line = page.next_line;
-            scanned += 100;
-            if hits.len() >= 100 || scanned >= 2000 || !page.has_more {
+            if !page_has_more {
                 return Ok(SearchPage {
                     hits,
-                    next_line: line,
-                    has_more: page.has_more,
+                    next_line: page_next,
+                    has_more: false,
                 });
             }
+            line = page_next;
         }
     }
 }
@@ -954,6 +966,49 @@ mod tests {
         assert_eq!(page.hits.len(), 100);
         assert_eq!(page.hits.first().unwrap().pointer, "/items/0");
         assert_eq!(page.hits.last().unwrap().pointer, "/items/99");
+    }
+
+    #[test]
+    fn search_resumes_within_the_page_that_reached_the_hit_limit() {
+        let fields = (0..100)
+            .map(|index| format!(r#""needle_{index}":{index}"#))
+            .collect::<Vec<_>>()
+            .join(",");
+        let input = format!("{{{fields}}}\n{{\"needle\":\"after\"}}\n");
+        let doc = Document::new(Session::import(input).unwrap());
+
+        let first = doc.search("needle", "key", 1).unwrap();
+        assert_eq!(first.hits.len(), 100);
+        assert_eq!(first.next_line, 2);
+        assert!(first.has_more);
+
+        let second = doc.search("needle", "key", first.next_line).unwrap();
+        assert_eq!(second.hits.len(), 1);
+        assert_eq!(second.hits[0].line, 2);
+        assert_eq!(second.hits[0].pointer, "/needle");
+        assert_eq!(second.next_line, 3);
+        assert!(!second.has_more);
+    }
+
+    #[test]
+    fn search_counts_actual_records_when_page_bytes_limit_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("large.jsonl");
+        let file = fs::File::create(&path).unwrap();
+        let mut writer = std::io::BufWriter::new(file);
+        let padding = "x".repeat(MAX_RECORD - 6);
+        for _ in 0..81 {
+            writeln!(writer, "needle{padding}").unwrap();
+        }
+        writer.flush().unwrap();
+        drop(writer);
+        let doc = Document::new(Session::open(path).unwrap());
+
+        let page = doc.search("needle", "raw", 1).unwrap();
+
+        assert_eq!(page.hits.len(), 81);
+        assert_eq!(page.next_line, 82);
+        assert!(!page.has_more);
     }
 
     #[test]
