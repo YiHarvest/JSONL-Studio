@@ -508,3 +508,22 @@ test("search highlights every visible match and content font can zoom", async ({
   expect(after).toBeGreaterThan(before);
   await expect(page.locator(".zoom-value")).toHaveText("110%");
 });
+
+test("structured search skips malformed lines that raw search still finds", async ({
+  page,
+}) => {
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "records.jsonl",
+    mimeType: "application/x-ndjson",
+    buffer: Buffer.from('{"bad":hihi}\n{"bad":"valid"}\n'),
+  });
+  await expect(page.locator(".record-card")).toHaveCount(2);
+  await page.getByLabel("Search current file").fill("bad");
+  await page.getByLabel("Search mode").selectOption("key");
+  const results = page.locator(".search-result-list button");
+  await expect(results).toHaveCount(1);
+  await expect(results).toContainText("L2");
+
+  await page.getByLabel("Search mode").selectOption("raw");
+  await expect(results).toHaveCount(2);
+});

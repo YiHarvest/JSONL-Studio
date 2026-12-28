@@ -90,14 +90,15 @@ export async function importText(text: string): Promise<Info> {
     throw new Error("Paste is limited to 8 MiB");
   let normalized = text;
   let root = false;
+  const clean = text.replace(/^\uFEFF/, "");
   try {
-    JSON.parse(text);
-    const node = parseTree(text.trim());
+    JSON.parse(clean);
+    const node = parseTree(clean.trim());
     if (node.type === "array")
       normalized = node.children!.map((item) => item.node.text).join("\n");
     else {
       // A root that spans lines is not a record; keep it verbatim.
-      root = /\n/.test(text.trim());
+      root = /\n/.test(clean.trim());
       if (!root) normalized = node.text;
     }
   } catch {
@@ -161,6 +162,9 @@ export async function editRecord(edit: Edit, expected: number): Promise<Info> {
   const bom = metadata.encoding === "UTF-8 BOM" ? "\uFEFF" : "";
   if (bom && preview.length) preview[0] = preview[0].replace(/^\uFEFF/, "");
   if ("text" in edit) {
+    // The desktop document rejects the same limit before any change is made.
+    if (new TextEncoder().encode(edit.text).length > MAX_RECORD_PREVIEW)
+      throw new Error("Record editor is limited to 2 MiB");
     JSON.parse(edit.text);
     const raw = metadata.format === "json" ? edit.text : compactJson(edit.text);
     if (edit.kind === "insert") preview.splice(index, 0, raw);
@@ -204,9 +208,15 @@ export async function searchDocument(
         hits.push({ line, pointer: "", preview: raw.slice(0, 160) });
     } else {
       try {
+        // Like the Rust document, only complete valid JSON values take part
+        // in structured search. Malformed lines match raw mode only.
+        JSON.parse(raw);
         const tree = parseTree(raw);
+        const full = () => hits.length >= 100;
         const visit = (node: typeof tree, path: string) => {
+          if (full()) return;
           node.children?.forEach(({ key, node: child }) => {
+            if (full()) return;
             const next = `${path}/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`;
             if (
               mode === "key" &&
@@ -216,6 +226,7 @@ export async function searchDocument(
               hits.push({ line, pointer: next, preview: key });
             visit(child, next);
           });
+          if (full()) return;
           if (!node.children && mode === "value") {
             const value =
               node.type === "string"
