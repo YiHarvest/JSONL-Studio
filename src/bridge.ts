@@ -94,8 +94,12 @@ export async function importText(text: string): Promise<Info> {
   try {
     JSON.parse(clean);
     const node = parseTree(clean.trim());
+    // Compact each element like the desktop import, so a pretty-printed
+    // element still becomes exactly one physical line.
     if (node.type === "array")
-      normalized = node.children!.map((item) => item.node.text).join("\n");
+      normalized = node
+        .children!.map((item) => compactJson(item.node.text))
+        .join("\n");
     else {
       // A root that spans lines is not a record; keep it verbatim.
       root = /\n/.test(clean.trim());

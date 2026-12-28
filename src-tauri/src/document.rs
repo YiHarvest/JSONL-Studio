@@ -275,25 +275,7 @@ impl Document {
         let value: Box<serde_json::value::RawValue> =
             serde_json::from_str(text).map_err(|e| e.to_string())?;
         let mut compact = Vec::new();
-        let mut quoted = false;
-        let mut escaped = false;
-        for byte in value.get().bytes() {
-            if quoted {
-                compact.push(byte);
-                if escaped {
-                    escaped = false;
-                } else if byte == b'\\' {
-                    escaped = true;
-                } else if byte == b'"' {
-                    quoted = false;
-                }
-            } else if byte == b'"' {
-                quoted = true;
-                compact.push(byte);
-            } else if !byte.is_ascii_whitespace() {
-                compact.push(byte);
-            }
-        }
+        super::core::compact_json(value.get(), &mut compact);
         compact.extend_from_slice(if self.source.info.newline == "CRLF" {
             b"\r\n"
         } else {

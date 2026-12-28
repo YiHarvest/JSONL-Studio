@@ -294,12 +294,13 @@ impl Session {
             return Err("Paste is limited to 8 MiB; open a file for larger data".into());
         }
         let clean = text.trim_start_matches('\u{feff}').trim();
-        // Elements are written as written, not round-tripped, so number tokens survive.
+        // Elements are compacted, not round-tripped, so number tokens survive
+        // and a pretty-printed element still becomes exactly one physical line.
         let bytes = match serde_json::from_str::<Vec<Box<serde_json::value::RawValue>>>(clean) {
             Ok(items) => {
                 let mut bytes = Vec::new();
                 for item in items {
-                    bytes.extend_from_slice(item.get().as_bytes());
+                    compact_json(item.get(), &mut bytes);
                     bytes.push(b'\n');
                 }
                 bytes
@@ -518,6 +519,30 @@ impl Session {
 
 pub(crate) fn validate_json_bytes(bytes: &[u8]) -> Result<bool, String> {
     validate_json(std::io::Cursor::new(bytes))
+}
+
+/// Appends `text`, a validated JSON value, without whitespace outside strings.
+/// Number tokens and string contents are kept exactly as written.
+pub(crate) fn compact_json(text: &str, out: &mut Vec<u8>) {
+    let mut quoted = false;
+    let mut escaped = false;
+    for byte in text.bytes() {
+        if quoted {
+            out.push(byte);
+            if escaped {
+                escaped = false;
+            } else if byte == b'\\' {
+                escaped = true;
+            } else if byte == b'"' {
+                quoted = false;
+            }
+        } else if byte == b'"' {
+            quoted = true;
+            out.push(byte);
+        } else if !byte.is_ascii_whitespace() {
+            out.push(byte);
+        }
+    }
 }
 
 fn validate_json(reader: impl Read) -> Result<bool, String> {
@@ -775,6 +800,28 @@ mod tests {
             .as_ref()
             .unwrap()
             .contains("9007199254740993"));
+    }
+    #[test]
+    fn pretty_array_elements_become_single_lines() {
+        let text = "[\n  {\n    \"id\": 9007199254740993,\n    \"score\": 1.2300e+02,\n    \"note\": \"two  words\"\n  },\n  [\n    1,\n    \"a b\"\n  ],\n  null\n]\n";
+        let s = Session::import(text.into()).unwrap();
+        assert_eq!(s.info.format, Format::Jsonl);
+        assert_eq!(s.info.total_lines, 3);
+        let page = s.page(1, 10).unwrap();
+        let texts: Vec<String> = page
+            .records
+            .iter()
+            .map(|record| record.source.trim().to_string())
+            .collect();
+        assert_eq!(
+            texts,
+            [
+                "{\"id\":9007199254740993,\"score\":1.2300e+02,\"note\":\"two  words\"}",
+                "[1,\"a b\"]",
+                "null",
+            ]
+        );
+        assert!(page.records.iter().all(|record| record.error.is_none()));
     }
     #[test]
     fn draft_validation_accepts_json_and_jsonl_but_rejects_bad_physical_line() {

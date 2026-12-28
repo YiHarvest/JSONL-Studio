@@ -338,6 +338,31 @@ test("new file editor copies and imports arrays with lazy tree", async ({
   ).toBeVisible();
 });
 
+test("a pretty-printed array is imported as one valid record per element", async ({
+  page,
+}) => {
+  await page
+    .locator(".titlebar")
+    .getByRole("button", { name: "New", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Document JSONL", exact: true })
+    .fill(
+      '[\n  {\n    "id": 9007199254740993,\n    "score": 1.2300e+02\n  },\n  null\n]\n',
+    );
+  await page
+    .getByRole("button", { name: "Apply changes", exact: true })
+    .click();
+  await expect(await openFileDetails(page)).toContainText("2 lines");
+  await expect(page.locator(".record-card")).toHaveCount(2);
+  await expect(page.locator(".record-card.invalid")).toHaveCount(0);
+  await expect(page.locator('[data-line="1"]')).toContainText(
+    "9007199254740993",
+  );
+  await expect(page.locator('[data-line="1"]')).toContainText("1.2300e+02");
+  await expect(page.locator('[data-line="2"]')).toContainText("null");
+});
+
 test("a drafted multiline JSON root opens as one editable JSON value", async ({
   page,
 }) => {
