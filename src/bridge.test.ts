@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { editRecord, openBrowserFile, readPage } from "./bridge";
+import {
+  editRecord,
+  importText,
+  openBrowserFile,
+  readPage,
+  searchDocument,
+} from "./bridge";
 
 async function openBomFile(
   name = "records.jsonl",
@@ -68,5 +74,73 @@ describe("browser document edits", () => {
     const { records } = await readPage(1, 10);
     expect(records.map((record) => record.source)).toEqual(["\uFEFF[]"]);
     expect(records[0].error).toBeNull();
+  });
+
+  it("rejects record edits above 2 MiB without changing the document", async () => {
+    await importText('{"a":1}\n');
+    const oversized = `{"pad":"${"x".repeat(2 * 1024 * 1024)}"}`;
+
+    await expect(
+      editRecord({ kind: "replace", line: 1, text: oversized }, 0),
+    ).rejects.toThrow(/2 MiB/);
+    await expect(
+      editRecord({ kind: "insert", line: 2, text: oversized }, 0),
+    ).rejects.toThrow(/2 MiB/);
+    expect((await readPage(1, 10)).records.map((r) => r.json)).toEqual([
+      '{"a":1}',
+    ]);
+    // The revision is untouched, so a valid edit still applies against 0.
+    const info = await editRecord(
+      { kind: "replace", line: 1, text: '{"a":2}' },
+      0,
+    );
+    expect(info.revision).toBe(1);
+  });
+});
+
+describe("browser structured search", () => {
+  it("ignores malformed lines in key and value modes", async () => {
+    await importText('{"bad":hihi}\n{"bad":"valid"}\n');
+
+    expect(
+      (await searchDocument("bad", "key", 1)).hits.map((hit) => hit.line),
+    ).toEqual([2]);
+    expect((await searchDocument("hihi", "value", 1)).hits).toEqual([]);
+    // Malformed lines remain findable as raw text.
+    expect(
+      (await searchDocument("hihi", "raw", 1)).hits.map((hit) => hit.line),
+    ).toEqual([1]);
+  });
+
+  it("stops at 100 hits on the matching line and resumes after it", async () => {
+    const fields = Array.from(
+      { length: 150 },
+      (_, index) => `"needle_${index}":${index}`,
+    ).join(",");
+    await importText(`{${fields}}\n{"needle":"after"}\n`);
+
+    const first = await searchDocument("needle", "key", 1);
+    expect(first.hits).toHaveLength(100);
+    expect(first.hits.at(-1)!.pointer).toBe("/needle_99");
+    expect(first.nextLine).toBe(2);
+    expect(first.hasMore).toBe(true);
+    const second = await searchDocument("needle", "key", first.nextLine);
+    expect(second.hits.map((hit) => [hit.line, hit.pointer])).toEqual([
+      [2, "/needle"],
+    ]);
+    expect(second.hasMore).toBe(false);
+  });
+});
+
+describe("browser draft import", () => {
+  it("opens a BOM-prefixed multiline root as one JSON document", async () => {
+    const info = await importText('\uFEFF{\n  "a": 1\n}\n');
+
+    expect(info.format).toBe("json");
+    expect(info.name).toBe("Untitled.json");
+    expect(info.totalLines).toBe(1);
+    const { records } = await readPage(1, 10);
+    expect(records.map((record) => record.error)).toEqual([null]);
+    expect(records[0].json).toBe('{\n  "a": 1\n}');
   });
 });

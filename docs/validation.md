@@ -128,6 +128,12 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
 - PR #34 updated `i18next` to 26.3.4 (compatible with react-i18next 15), Vite to 7.3.8, and non-breaking development-tool transitive versions. `npm audit` and `npm audit --omit=dev` both report zero vulnerabilities; no major React, ESLint or i18next 27 migration was included.
 - After rebasing onto the editor-draft change, Windows validation passed `npm ci`, release script tests (2), ESLint, Prettier, Vitest (14), production build and Playwright Chromium (14 scenarios). PR #34 CI passed frontend, Rust on Ubuntu 24.04 and macOS 15, and Linux/macOS package preparation, and merged as `76db962`. The Pages subpath suite was not repeated.
 
+## Browser bridge parity
+
+- The browser session now matches the Rust document in four places. Structured key and value search skips lines that do not parse instead of reporting them, stops at exactly 100 hits on the record that fills the budget and resumes on the following line; record edits above 2 MiB are rejected before anything changes; and a pasted multiline root with a leading BOM opens as one JSON document instead of JSONL lines.
+- Vitest adds four cases in `src/bridge.test.ts`; three of them fail without the fix. A Playwright regression checks that a malformed line is invisible to key search but still found by raw search.
+- Checked on Windows: release script tests (2), ESLint, Prettier, Vitest (18 tests) and the production build passed. The first full Playwright run timed out in the first scenario's `page.goto` and while the second scenario waited for the lazy record editor; the remaining 13 scenarios passed. The complete suite then passed on every rerun (15 scenarios, about 30s). The Pages subpath suite passed with 15 scenarios against `vite preview` built with `VITE_BASE_PATH=/JSONL-Studio/`; `npm run test:e2e:web` itself cannot run in a Windows shell because it sets the variable with shell syntax. Rust was not changed, so the 33-test, clippy and fmt result from the current `dev` baseline applies.
+
 ## Reproduce benchmarks
 
 ```fish
