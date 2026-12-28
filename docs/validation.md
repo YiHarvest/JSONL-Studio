@@ -134,6 +134,12 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
 - Vitest adds four cases in `src/bridge.test.ts`; three of them fail without the fix. A Playwright regression checks that a malformed line is invisible to key search but still found by raw search.
 - Checked on Windows: release script tests (2), ESLint, Prettier, Vitest (18 tests) and the production build passed. The first full Playwright run timed out in the first scenario's `page.goto` and while the second scenario waited for the lazy record editor; the remaining 13 scenarios passed. The complete suite then passed on every rerun (15 scenarios, about 30s). The Pages subpath suite passed with 15 scenarios against `vite preview` built with `VITE_BASE_PATH=/JSONL-Studio/`; `npm run test:e2e:web` itself cannot run in a Windows shell because it sets the variable with shell syntax. Rust was not changed, so the 33-test, clippy and fmt result from the current `dev` baseline applies.
 
+## Pretty-printed array import
+
+- Importing a JSON array as records now removes whitespace outside strings for each element before it becomes a physical line, in the Rust import and in the browser draft import. Before this change a pretty-printed element such as an object spanning three lines was indexed as three records, and only its first line was valid JSON. Number tokens, string contents and duplicate keys are kept as written. The whitespace removal that the record editor already used is now one shared Rust function, `compact_json`, so edits and imports compact records identically.
+- Regression tests import a pretty-printed array with a nested object, a nested array and `null`. Rust and Vitest each expect exactly three valid records; both tests returned ten lines before the fix. A Playwright regression drafts the same array through the new-file editor and checks two cards and no invalid record.
+- Checked on Windows: `cargo fmt --check`, all-target clippy `-D warnings` and all 34 Rust tests passed in the isolated `src-tauri/target/search-check` target. Release script tests (2), ESLint, Prettier, Vitest (19 tests), the production build and Playwright Chromium (16 scenarios on the dev server) passed. The Pages subpath suite was not repeated.
+
 ## Reproduce benchmarks
 
 ```fish

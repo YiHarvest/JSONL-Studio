@@ -133,6 +133,22 @@ describe("browser structured search", () => {
 });
 
 describe("browser draft import", () => {
+  it("imports a pretty-printed array as one valid record per element", async () => {
+    const info = await importText(
+      '[\n  {\n    "id": 9007199254740993,\n    "score": 1.2300e+02,\n    "note": "two  words"\n  },\n  [\n    1,\n    "a b"\n  ],\n  null\n]\n',
+    );
+
+    expect(info.format).toBe("jsonl");
+    expect(info.totalLines).toBe(3);
+    const { records } = await readPage(1, 10);
+    expect(records.map((record) => record.source.trim())).toEqual([
+      '{"id":9007199254740993,"score":1.2300e+02,"note":"two  words"}',
+      '[1,"a b"]',
+      "null",
+    ]);
+    expect(records.map((record) => record.error)).toEqual([null, null, null]);
+  });
+
   it("opens a BOM-prefixed multiline root as one JSON document", async () => {
     const info = await importText('\uFEFF{\n  "a": 1\n}\n');
 
