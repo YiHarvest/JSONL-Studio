@@ -58,7 +58,9 @@ if (command === "version") {
   }
   walk(root);
   if (files.length !== 1)
-    throw new Error(`Expected one ${suffix}, found ${files.length}`);
+    throw new Error(
+      `Expected one ${suffix}, found ${files.length}: ${files.map((file) => file.slice(root.length + 1)).join(", ")}`,
+    );
   mkdirSync("release-artifacts", { recursive: true });
   const name = `JSONL-Studio_${pkg.version}_${platform}${suffix}`;
   copyFileSync(files[0], join("release-artifacts", name));
