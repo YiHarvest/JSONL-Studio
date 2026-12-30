@@ -149,6 +149,12 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
 - `npm run build:web` and `npm run test:e2e:web` set environment variables with shell syntax, so they could not run in a Windows shell. They now use `cross-env`. Rust was not changed.
 - Checked on Windows after merging the current `dev`: release script tests (2), ESLint, Prettier, Vitest (19 tests), the production build, `npm run test:e2e` (16 scenarios, about 19s instead of about 31s) and `npm run test:e2e:web` (16 scenarios) passed. `npm audit --omit=dev` reports no vulnerabilities and `npm ci --dry-run` succeeds with the updated lockfile. Rust was not changed, so the 34-test, clippy and fmt result from the current `dev` baseline applies.
 
+## CI concurrency and action versions
+
+- The Checks and Preview installers workflows now share a concurrency group per pull request or branch, and a newer push to a pull request cancels its older run. Pushes to `dev`, `main` and release tags are grouped by ref and are never cancelled. The deploy workflow already behaved this way. This matters most for macOS runners: on the previous pull request five macOS jobs waited 15 minutes each and then failed to obtain one.
+- `actions/checkout` and `actions/setup-node` move from v4 to v5, the first major that runs on Node 24. The runs had reported both actions as targeting the deprecated Node 20. Other actions were not reported and are unchanged. v6 and v7 of both actions exist and were not evaluated.
+- No application code changed. Locally the three workflow files parse as YAML and `npm run format:check`, ESLint and release script tests pass. Workflow behaviour can only be confirmed by the workflows themselves, which this pull request exercises: a pull request run of all three triggers and, after merging, pushes to `dev`.
+
 ## Reproduce benchmarks
 
 ```fish
