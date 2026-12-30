@@ -163,6 +163,12 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
   - With only `cli` at 2.13.1, the build passed but also wrote `.sig` and `.AppImage.tar.gz` updater artifacts, and `scripts/release.mjs collect` stopped because it expects exactly one `.AppImage`.
 - Checked on Windows: release script tests (2), ESLint, Prettier, Vitest (19 tests), the production build, `npm run test:e2e` (16 scenarios) and `npm run test:e2e:web` (16 scenarios) passed. `npm audit` and `npm audit --omit=dev` report no vulnerabilities and `npm ci --dry-run` succeeds. Playwright 1.66.1 needs its own Chromium build: the first run failed to launch the browser until `npx playwright install chromium` was run, as CI already does. Rust sources are unchanged.
 
+## Tauri toolchain 2.13
+
+- `cargo update` moved `tauri` 2.12.2 → 2.13.1, `tauri-build` → 2.8.1, `tauri-plugin-dialog` 2.8.1 → 2.9.0 and `tauri-plugin-single-instance` → 2.5.5 in `Cargo.lock`; `Cargo.toml` is unchanged. `package-lock.json` now pins `@tauri-apps/api` 2.13.0, `@tauri-apps/plugin-dialog` 2.9.0 and `@tauri-apps/cli` 2.13.1, so each npm package again shares the minor version of its crate, as Tauri CLI 2.13 checks during `tauri build`.
+- The Preview installers workflow deletes `bundle` under the restored `target` directory before packaging on Linux and macOS. `Swatinem/rust-cache` restores installers from earlier builds, and `scripts/release.mjs collect` requires exactly one installer for the platform. The earlier run that reported three AppImages mixed cached installers with the new one. `bundle.createUpdaterArtifacts` stays at its default `false`; `.sig` and `.tar.gz` files are not expected.
+- Checked on Windows with an isolated `CARGO_TARGET_DIR`: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --locked` (34 tests), release script tests (2), ESLint, Prettier, Vitest (19 tests), the production build, `npm run test:e2e` (16 scenarios) and `npm run test:e2e:web` (16 scenarios) passed. No Rust or TypeScript source changed. Packaging is confirmed by the Linux and macOS jobs of this pull request, not locally.
+
 ## Reproduce benchmarks
 
 ```fish
