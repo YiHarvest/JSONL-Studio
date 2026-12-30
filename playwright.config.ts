@@ -16,8 +16,8 @@ export default defineConfig({
       ? "npm run preview -- --host 127.0.0.1 --port 4173 --base /JSONL-Studio/"
       : "npm run dev",
     // The dev server answers "/" before it can transform a module, so a cold
-    // start is only ready once a real module compiles.
-    url: pages ? `${origin}/JSONL-Studio/` : `${origin}/src/main.tsx`,
+    // start is only ready once the heaviest module of the first page compiles.
+    url: pages ? `${origin}/JSONL-Studio/` : `${origin}/src/App.tsx`,
     // Leave room for a slow first compile on a loaded machine.
     timeout: 180_000,
     reuseExistingServer: !process.env.CI,
