@@ -155,6 +155,12 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
 - `actions/checkout` and `actions/setup-node` move from v4 to v5, the first major that runs on Node 24. The runs had reported both actions as targeting the deprecated Node 20. Other actions were not reported and are unchanged. v6 and v7 of both actions exist and were not evaluated.
 - No application code changed. Locally the three workflow files parse as YAML and `npm run format:check`, ESLint and release script tests pass. Workflow behaviour can only be confirmed by the workflows themselves, which this pull request exercises: a pull request run of all three triggers and, after merging, pushes to `dev`.
 
+## In-range dependency updates
+
+- `npm update` moved 120 packages within their declared ranges; `package.json` is unchanged. The direct packages are `@codemirror/commands` 6.11.2, `@codemirror/view` 6.44.5, `@playwright/test` and `playwright` 1.66.1, `@tanstack/react-virtual` 3.15.5, `@tauri-apps/api` 2.13.0, `@tauri-apps/cli` 2.13.1, `@tauri-apps/plugin-dialog` 2.9.0, `@types/node` 24.19.5, `@types/react` 19.3.4, `prettier` 3.10.3, `react` and `react-dom` 19.3.1, `typescript-eslint` 8.79.0 and `vitest` 5.1.2, plus transitive packages.
+- The Rust `tauri-plugin-dialog` crate stays locked at 2.8.1. The 2.9.0 JavaScript package lists no command changes, only a Rust minimum-version bump and a dependency update for Tauri 2.13.
+- Checked on Windows: release script tests (2), ESLint, Prettier, Vitest (19 tests), the production build, `npm run test:e2e` (16 scenarios) and `npm run test:e2e:web` (16 scenarios) passed. `npm audit` and `npm audit --omit=dev` report no vulnerabilities and `npm ci --dry-run` succeeds. Playwright 1.66.1 needs its own Chromium build: the first run failed to launch the browser until `npx playwright install chromium` was run, as CI already does. Rust sources are unchanged; the Tauri CLI update is exercised by the CI packaging jobs.
+
 ## Reproduce benchmarks
 
 ```fish
