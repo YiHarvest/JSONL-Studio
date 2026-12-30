@@ -151,7 +151,7 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
 
 ## CI concurrency and action versions
 
-- The Checks and Preview installers workflows now share a concurrency group per pull request or branch, and a newer push to a pull request cancels its older run. Pushes to `dev`, `main` and release tags are grouped by ref and are never cancelled. The deploy workflow already behaved this way. This matters most for macOS runners, which three runs on the previous pull request failed to obtain.
+- The Checks and Preview installers workflows now share a concurrency group per pull request or branch, and a newer push to a pull request cancels its older run. Pushes to `dev`, `main` and release tags are grouped by ref and are never cancelled. The deploy workflow already behaved this way. This matters most for macOS runners: on the previous pull request five macOS jobs waited 15 minutes each and then failed to obtain one.
 - `actions/checkout` and `actions/setup-node` move from v4 to v5, the first major that runs on Node 24. The runs had reported both actions as targeting the deprecated Node 20. Other actions were not reported and are unchanged. v6 and v7 of both actions exist and were not evaluated.
 - No application code changed. Locally the three workflow files parse as YAML and `npm run format:check`, ESLint and release script tests pass. Workflow behaviour can only be confirmed by the workflows themselves, which this pull request exercises: a pull request run of all three triggers and, after merging, pushes to `dev`.
 
