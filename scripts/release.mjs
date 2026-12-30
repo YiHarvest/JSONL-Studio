@@ -44,29 +44,25 @@ if (command === "version") {
   console.log(pkg.version);
 } else if (command === "collect") {
   const root = argument;
-  const platform = destination;
-  if (!["linux-x86_64", "macos-aarch64"].includes(platform))
-    throw new Error("Unknown platform");
-  const suffix = platform.startsWith("linux") ? ".AppImage" : ".dmg";
-  const files = [];
-  function walk(dir) {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (entry.name.endsWith(suffix)) files.push(path);
-    }
-  }
-  walk(root);
+  const folder = {
+    "linux-x86_64": "appimage",
+    "macos-aarch64": "dmg",
+  }[destination];
+  if (!folder) throw new Error("Unknown platform");
+  const suffix = { appimage: ".AppImage", dmg: ".dmg" }[folder];
+  // Tauri keeps its bundling tools in subdirectories such as appimage/tools.
+  const dir = join(root, folder);
+  const files = readdirSync(dir).filter((name) => name.endsWith(suffix));
   if (files.length !== 1)
     throw new Error(
-      `Expected one ${suffix}, found ${files.length}: ${files.map((file) => file.slice(root.length + 1)).join(", ")}`,
+      `Expected one ${suffix} in ${folder}, found ${files.length}: ${files.join(", ")}`,
     );
   mkdirSync("release-artifacts", { recursive: true });
-  const name = `JSONL-Studio_${pkg.version}_${platform}${suffix}`;
-  copyFileSync(files[0], join("release-artifacts", name));
-  const checksum = await digest(files[0]);
+  const name = `JSONL-Studio_${pkg.version}_${destination}${suffix}`;
+  copyFileSync(join(dir, files[0]), join("release-artifacts", name));
+  const checksum = await digest(join(dir, files[0]));
   writeFileSync(
-    join("release-artifacts", `SHA256SUMS-${platform}`),
+    join("release-artifacts", `SHA256SUMS-${destination}`),
     `${checksum}  ${name}\n`,
   );
   console.log(name);

@@ -62,8 +62,15 @@ test("version gate rejects wrong tags and Cargo.lock drift", () => {
 test("installer gate detects tampering, unlisted files and wrong versions", () => {
   const f = fixture();
   try {
-    mkdirSync(join(f.dir, "bundle"));
-    writeFileSync(join(f.dir, "bundle/test.AppImage"), "synthetic installer");
+    mkdirSync(join(f.dir, "bundle/appimage/tools"), { recursive: true });
+    writeFileSync(
+      join(f.dir, "bundle/appimage/test.AppImage"),
+      "synthetic installer",
+    );
+    writeFileSync(
+      join(f.dir, "bundle/appimage/tools/linuxdeploy.AppImage"),
+      "tool",
+    );
     assert.equal(f.run("collect", "bundle", "linux-x86_64").status, 0);
     assert.equal(f.run("verify", "release-artifacts").status, 0);
     const version = JSON.parse(
