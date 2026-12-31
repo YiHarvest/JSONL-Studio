@@ -70,6 +70,8 @@ jobs:
       - run: node --test scripts/release.test.mjs
       - run: npm run lint && npm test && npm run build
       - run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      # The restored cache can contain installers from earlier builds.
+      - run: rm -rf src-tauri/target/release/bundle
       - uses: tauri-apps/tauri-action@v0
         with:
           args: --bundles appimage
@@ -111,6 +113,7 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
+      - run: rm -rf src-tauri/target/aarch64-apple-darwin/release/bundle
       - name: Build unsigned macOS review installer
         if: github.event_name == 'pull_request'
         run: |

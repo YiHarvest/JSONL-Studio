@@ -163,6 +163,12 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
   - With only `cli` at 2.13.1, the build passed but also wrote `.sig` and `.AppImage.tar.gz` updater artifacts, and `scripts/release.mjs collect` stopped because it expects exactly one `.AppImage`.
 - Checked on Windows: release script tests (2), ESLint, Prettier, Vitest (19 tests), the production build, `npm run test:e2e` (16 scenarios) and `npm run test:e2e:web` (16 scenarios) passed. `npm audit` and `npm audit --omit=dev` report no vulnerabilities and `npm ci --dry-run` succeeds. Playwright 1.66.1 needs its own Chromium build: the first run failed to launch the browser until `npx playwright install chromium` was run, as CI already does. Rust sources are unchanged.
 
+## Tauri toolchain 2.13
+
+- `cargo update` moved `tauri` 2.12.2 → 2.13.1, `tauri-build` → 2.8.1, `tauri-plugin-dialog` 2.8.1 → 2.9.0 and `tauri-plugin-single-instance` → 2.5.5 in `Cargo.lock`; `Cargo.toml` is unchanged. `package-lock.json` now pins `@tauri-apps/api` 2.13.0, `@tauri-apps/plugin-dialog` 2.9.0 and `@tauri-apps/cli` 2.13.1, so each npm package again shares the minor version of its crate, as Tauri CLI 2.13 checks during `tauri build`.
+- Tauri CLI 2.13 stores its AppImage tooling (`linuxdeploy`) in `src-tauri/target/release/bundle/appimage/tools`, so `scripts/release.mjs collect` now reads only the top level of `bundle/appimage` or `bundle/dmg` instead of walking the whole `bundle` directory, and its error lists the files it found. The first run of this change reported three AppImages: the installer plus two tools. The Preview installers workflow also deletes `bundle` before packaging, because the restored Rust cache can contain installers from earlier builds. `bundle.createUpdaterArtifacts` stays at its default `false`; the bundler reported one bundle and wrote no `.sig` or `.tar.gz` files, the paths of that kind in the job log are a list of candidates that `tauri-action` checks.
+- Checked on Windows with an isolated `CARGO_TARGET_DIR`: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --locked` (34 tests), ESLint, Prettier, Vitest (19 tests), the production build, `npm run test:e2e` (16 scenarios) and `npm run test:e2e:web` (16 scenarios) passed. A local debug NSIS build produced one installer. No Rust or TypeScript source changed. Linux and macOS packaging is confirmed by the installer jobs of this pull request, not locally.
+
 ## Reproduce benchmarks
 
 ```fish
