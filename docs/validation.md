@@ -169,12 +169,20 @@ Arch Linux x86_64, AMD Ryzen 5 4600H (6 cores / 12 threads), approximately 15 Gi
 - Tauri CLI 2.13 stores its AppImage tooling (`linuxdeploy`) in `src-tauri/target/release/bundle/appimage/tools`, so `scripts/release.mjs collect` now reads only the top level of `bundle/appimage` or `bundle/dmg` instead of walking the whole `bundle` directory, and its error lists the files it found. The first run of this change reported three AppImages: the installer plus two tools. The Preview installers workflow also deletes `bundle` before packaging, because the restored Rust cache can contain installers from earlier builds. `bundle.createUpdaterArtifacts` stays at its default `false`; the bundler reported one bundle and wrote no `.sig` or `.tar.gz` files, the paths of that kind in the job log are a list of candidates that `tauri-action` checks.
 - Checked on Windows with an isolated `CARGO_TARGET_DIR`: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --locked` (34 tests), ESLint, Prettier, Vitest (19 tests), the production build, `npm run test:e2e` (16 scenarios) and `npm run test:e2e:web` (16 scenarios) passed. A local debug NSIS build produced one installer. No Rust or TypeScript source changed. Linux and macOS packaging is confirmed by the installer jobs of this pull request, not locally.
 
+## Windows installer
+
+- `bundle.targets` adds `nsis`. The Preview installers workflow gains a `windows` job on `windows-2025` that builds the NSIS installer, collects it as `JSONL-Studio_<version>_windows-x86_64-setup.exe`, runs the smoke test below and uploads `installer-windows`. The `publish` job now requires the Windows job and attaches the setup together with the other installers.
+- The first local NSIS build installed `benchmark.exe` next to the application: Tauri installs every `[[bin]]` target of the crate. The `benchmark` binary now requires the optional `benchmark` Cargo feature, so it is built only on request (see "Reproduce benchmarks"). `cargo test` and `cargo clippy --all-targets` do not build it.
+- `scripts/release.mjs collect` accepts `windows-x86_64` and reads `bundle/nsis`; `verify` accepts the setup name and treats `.exe` files as installers. The release script test collects Linux and Windows fixtures and checks the combined `SHA256SUMS` and an unlisted `.exe`.
+- Checked locally on Windows: a debug NSIS build (`npm run tauri build -- --debug --bundles nsis`) produced one 2.85 MiB installer. The smoke sequence of the workflow passed locally with that installer: silent install, only `jsonl-studio.exe` and `uninstall.exe` present, the application showed a `JSONL Studio` window and stayed running for 8 seconds, silent uninstall removed the directory. The installer is not code-signed; SmartScreen behaviour and the Start menu, file association and per-user shortcuts of an interactive install were not checked.
+- The release build on `windows-2025`, including the smoke test in CI, is confirmed by the installer job of this pull request.
+
 ## Reproduce benchmarks
 
 ```fish
 python benchmarks/generate.py benchmarks/data/100m.jsonl --mib 100
 python benchmarks/generate.py benchmarks/data/1g.jsonl --mib 1024
-cargo build --release --manifest-path src-tauri/Cargo.toml --no-default-features --bin benchmark
+cargo build --release --manifest-path src-tauri/Cargo.toml --no-default-features --features benchmark --bin benchmark
 src-tauri/target/release/benchmark benchmarks/data/100m.jsonl 20
 src-tauri/target/release/benchmark benchmarks/data/1g.jsonl 20
 ```

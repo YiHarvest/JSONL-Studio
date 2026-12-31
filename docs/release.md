@@ -4,7 +4,7 @@ The preview version is `0.1.0-beta.5`. Feature changes arrive through module PRs
 
 ## Before merge
 
-The installer workflow runs on release-related PRs. It builds Linux AppImage and an unsigned macOS Apple Silicon DMG for validation. PR runs upload Actions artifacts only; they never create a public Release and do not expose signing secrets.
+The installer workflow runs on release-related PRs. It builds a Linux AppImage, an unsigned macOS Apple Silicon DMG and a Windows x86_64 NSIS installer for validation. PR runs upload Actions artifacts only; they never create a public Release and do not expose signing secrets.
 
 Review frontend/Rust CI and installer jobs. Download the artifacts and test native dialogs, editing/saving, external conflicts, recovery, file activation, filenames with spaces and non-ASCII, and repeated launch. A smoke test proves that the packaged process stays running, not that every native interaction is qualified.
 
@@ -23,6 +23,21 @@ git push origin v0.1.0-beta.5
 The tag workflow builds installers, validates the tag against package/Tauri/Cargo/lock versions, checks SHA-256 and creates a GitHub prerelease with the installers and combined `SHA256SUMS`. No unmerged branch is tagged by the agent.
 
 `workflow_dispatch` builds review artifacts without publication. This supports testing the merged release code before creating a tag.
+
+## Windows
+
+```fish
+npm ci
+npm run tauri build -- --bundles nsis
+node scripts/release.mjs collect src-tauri/target/release/bundle windows-x86_64
+node scripts/release.mjs verify release-artifacts
+```
+
+Stable asset name: `JSONL-Studio_0.1.0-beta.5_windows-x86_64-setup.exe`. The installer is not code-signed; Windows SmartScreen may warn until the publisher is trusted. It installs for the current user and registers the JSON Lines and JSON file associations from `tauri.conf.json`.
+
+The `benchmark` binary is behind the optional `benchmark` Cargo feature because Tauri installs every `[[bin]]` target of the crate. Build it with `cargo build --release --manifest-path src-tauri/Cargo.toml --no-default-features --features benchmark --bin benchmark`.
+
+CI builds on Windows and installs the setup silently, checks that only `jsonl-studio.exe` and `uninstall.exe` are installed, launches the application, waits for its `JSONL Studio` window, closes it and removes it silently. This proves that the packaged process stays running, not that every native interaction is qualified.
 
 ## Linux
 
