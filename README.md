@@ -31,11 +31,12 @@
 
 安装包包含应用运行所需代码，**无需安装 Node.js、Rust 或克隆源码**。
 
-| 平台                | 下载附件                                       | 安装方式                                     |
-| ------------------- | ---------------------------------------------- | -------------------------------------------- |
-| Arch/Linux x86_64   | `JSONL-Studio_<version>_linux-x86_64.AppImage` | 下载后赋予执行权限，双击运行                 |
-| macOS Apple Silicon | `JSONL-Studio_<version>_macos-aarch64.dmg`     | 有已签名附件时，打开 DMG 并拖入 Applications |
-| 校验文件            | `SHA256SUMS`                                   | 核对附件 SHA-256                             |
+| 平台                | 下载附件                                          | 安装方式                                     |
+| ------------------- | ------------------------------------------------- | -------------------------------------------- |
+| Arch/Linux x86_64   | `JSONL-Studio_<version>_linux-x86_64.AppImage`    | 下载后赋予执行权限，双击运行                 |
+| Windows x86_64      | `JSONL-Studio_<version>_windows-x86_64-setup.exe` | 运行安装程序，为当前用户安装                 |
+| macOS Apple Silicon | `JSONL-Studio_<version>_macos-aarch64.dmg`        | 有已签名附件时，打开 DMG 并拖入 Applications |
+| 校验文件            | `SHA256SUMS`                                      | 核对附件 SHA-256                             |
 
 ### Arch Linux
 
@@ -54,6 +55,10 @@ chmod +x ./JSONL-Studio_*_linux-x86_64.AppImage
 env WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 ./JSONL-Studio_*_linux-x86_64.AppImage
 ```
 
+### Windows
+
+从 [Releases](https://github.com/YiHarvest/JSONL-Studio/releases) 下载 `JSONL-Studio_<version>_windows-x86_64-setup.exe` 并运行，为当前用户安装，无需管理员权限。安装包尚未进行代码签名，SmartScreen 可能提示“Windows 已保护你的电脑”；请先按下面的步骤核对 `SHA256SUMS`，一致后再选择“更多信息” → “仍要运行”。安装程序会注册 `.jsonl`、`.ndjson` 和 `.json` 的文件关联。
+
 ### macOS
 
 下载 **Apple Silicon** 的已签名 DMG，拖入 Applications，然后启动 JSONL Studio。支持 Finder/Open With 文件激活的代码已接入，完整实机验证记录见 [平台说明](docs/validation.md)。尚未提供 Intel/Universal 安装包。
@@ -69,9 +74,11 @@ env WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 ./JSONL-Studio_*_li
 sha256sum --ignore-missing -c SHA256SUMS
 # macOS
 shasum -a 256 JSONL-Studio_*_macos-aarch64.dmg
+# Windows PowerShell
+Get-FileHash JSONL-Studio_*_windows-x86_64-setup.exe -Algorithm SHA256
 ```
 
-macOS 将输出值与 `SHA256SUMS` 对应行比较。
+macOS 和 Windows 将输出值与 `SHA256SUMS` 对应行比较。
 
 ## 核心能力
 

@@ -72,7 +72,17 @@ test("installer gate detects tampering, unlisted files and wrong versions", () =
       "tool",
     );
     assert.equal(f.run("collect", "bundle", "linux-x86_64").status, 0);
+    mkdirSync(join(f.dir, "bundle/nsis"), { recursive: true });
+    writeFileSync(
+      join(f.dir, "bundle/nsis/test-setup.exe"),
+      "synthetic installer",
+    );
+    assert.equal(f.run("collect", "bundle", "windows-x86_64").status, 0);
     assert.equal(f.run("verify", "release-artifacts").status, 0);
+    assert.match(
+      readFileSync(join(f.dir, "release-artifacts/SHA256SUMS"), "utf8"),
+      /JSONL-Studio_\S+_windows-x86_64-setup\.exe/,
+    );
     const version = JSON.parse(
       readFileSync(join(f.dir, "package.json")),
     ).version;
@@ -85,12 +95,12 @@ test("installer gate detects tampering, unlisted files and wrong versions", () =
     );
     const hash = createHash("sha256").update("modified").digest("hex");
     writeFileSync(join(root, "SHA256SUMS-linux-x86_64"), `${hash}  ${name}\n`);
-    writeFileSync(join(root, "extra.dmg"), "extra");
+    writeFileSync(join(root, "extra-setup.exe"), "extra");
     assert.match(
       f.run("verify", "release-artifacts").stderr,
       /missing from checksums/,
     );
-    rmSync(join(root, "extra.dmg"));
+    rmSync(join(root, "extra-setup.exe"));
     writeFileSync(
       join(root, "SHA256SUMS-linux-x86_64"),
       `${hash}  JSONL-Studio_99_linux-x86_64.AppImage\n`,

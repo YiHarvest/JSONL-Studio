@@ -7,8 +7,11 @@ Local JSONL/NDJSON reader and editor. No Node.js or Rust installation is needed.
 ### Download / 下载
 
 - Linux x86_64: download `JSONL-Studio_*_linux-x86_64.AppImage`, make it executable, and launch it. Arch Linux is the initial Linux target.
+- `JSONL-Studio_*_windows-x86_64-setup.exe`: run the installer. It is not code-signed, so Windows SmartScreen may warn; choose “More info” and “Run anyway” only if the file matches `SHA256SUMS`.
 - macOS Apple Silicon: a signed/notarized `.dmg` is included only when Apple signing credentials and verification pass. Drag the app into Applications.
 - `SHA256SUMS` checks the installer downloads.
+
+预览版安装包未经数字签名。Windows 若弹出 SmartScreen 提示，请先核对 `SHA256SUMS`，确认一致后再选择“更多信息”并运行。
 
 ### Included / 功能
 

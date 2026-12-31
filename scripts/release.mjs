@@ -47,9 +47,14 @@ if (command === "version") {
   const folder = {
     "linux-x86_64": "appimage",
     "macos-aarch64": "dmg",
+    "windows-x86_64": "nsis",
   }[destination];
   if (!folder) throw new Error("Unknown platform");
-  const suffix = { appimage: ".AppImage", dmg: ".dmg" }[folder];
+  const suffix = {
+    appimage: ".AppImage",
+    dmg: ".dmg",
+    nsis: "-setup.exe",
+  }[folder];
   // Tauri keeps its bundling tools in subdirectories such as appimage/tools.
   const dir = join(root, folder);
   const files = readdirSync(dir).filter((name) => name.endsWith(suffix));
@@ -79,6 +84,7 @@ if (command === "version") {
   const allowed = new Set([
     `JSONL-Studio_${pkg.version}_linux-x86_64.AppImage`,
     `JSONL-Studio_${pkg.version}_macos-aarch64.dmg`,
+    `JSONL-Studio_${pkg.version}_windows-x86_64-setup.exe`,
   ]);
   for (const entry of entries) {
     const match = /^([a-f0-9]{64}) {2}(JSONL-Studio_[^\s/]+)$/.exec(entry);
@@ -93,7 +99,7 @@ if (command === "version") {
   if (!names.has(`JSONL-Studio_${pkg.version}_linux-x86_64.AppImage`))
     throw new Error("Linux AppImage missing");
   const installers = readdirSync(root).filter((name) =>
-    /\.(AppImage|dmg)$/.test(name),
+    /\.(AppImage|dmg|exe)$/.test(name),
   );
   if (installers.some((name) => !names.has(name)))
     throw new Error("Installer missing from checksums");
